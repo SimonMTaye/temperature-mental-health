@@ -43,8 +43,9 @@ they read files from the Dropbox project folder and have their own paths.
 | R3.1e panel ageing | R3_1e_panel_ageing |
 | R2.4 equality of the three heat interactions | R2_4_equality_test |
 | R3.10 two-way clustered p-values (appendix Table A.10) | R3_10_two_way_clustering |
+| Figure 1 with the 7-day mean in Panel A (R3 "Figure 1 notes") | Figure_1_temperature_distribution |
 
-The last four are the exception in this folder: each is one script that needs only
+The last five are the exception in this folder: each is one script that needs only
 `data/generated/30_analysis_table_input.parquet` and runs from the repository root.
 
 ## Already on GitHub (Simon's scripts in code/analysis/updates/)
