@@ -199,14 +199,19 @@ def differential_impact_stats(models) -> list[tuple[float, float, float]]:
     return stats
 
 
-def sharpened_q_values(
-    temperature_models, wetbulb_models
-) -> tuple[list[str], list[str]]:
-    """Anderson (2008) sharpened FDR q-values for the differential impact of heat.
+def heat_stats(models) -> list[tuple[float, float, float]]:
+    return [coefficient_stats(model, "heat") for model in models]
 
-    All 14 differential-impact coefficients (both panels) form one family.
+
+def sharpened_q_values(
+    temperature_models, wetbulb_models, coefficient_stats_fn
+) -> tuple[list[str], list[str]]:
+    """Anderson (2008) sharpened FDR q-values for one coefficient row of Table B.
+
+    The coefficient's 14 estimates (7 columns x both panels) form one family;
+    the differential-impact and heat rows are corrected as separate families.
     """
-    stats = differential_impact_stats(temperature_models) + differential_impact_stats(
+    stats = coefficient_stats_fn(temperature_models) + coefficient_stats_fn(
         wetbulb_models
     )
     q_values = [f"[{q:.3f}]" for q in compute_q([p_value for _, _, p_value in stats])]
@@ -237,14 +242,17 @@ def wetbulb_specs(
     return specs
 
 
-def panel_rows(label: str, models, q_values: list[str] | None = None) -> str:
-    """Panel rows; the [q] row is shown only when q-values are given (Table B)."""
+def panel_rows(
+    label: str,
+    models,
+    q_values: list[str] | None = None,
+    heat_q_values: list[str] | None = None,
+) -> str:
+    """Panel rows; [q] rows are shown only when q-values are given (Table B)."""
     differential_coefs, differential_ses = coefficient_rows(
         "Differential Impact of Heat", differential_impact_stats(models)
     )
-    heat_coefs, heat_ses = coefficient_rows(
-        "Heat", [coefficient_stats(model, "heat") for model in models]
-    )
+    heat_coefs, heat_ses = coefficient_rows("Heat", heat_stats(models))
     return "\n".join(
         [
             rf"\multicolumn{{8}}{{l}}{{\text{{{label}}}}} \\",
@@ -254,6 +262,7 @@ def panel_rows(label: str, models, q_values: list[str] | None = None) -> str:
             *([make_row("", q_values)] if q_values is not None else []),
             heat_coefs,
             heat_ses,
+            *([make_row("", heat_q_values)] if heat_q_values is not None else []),
         ]
     )
 
@@ -263,7 +272,7 @@ def panel_stats(models) -> StatsGrid:
     differential_row = [
         regression_cell(*stats) for stats in differential_impact_stats(models)
     ]
-    heat_row = [regression_cell(*coefficient_stats(model, "heat")) for model in models]
+    heat_row = [regression_cell(*stats) for stats in heat_stats(models)]
     return [differential_row, heat_row]
 
 
@@ -292,7 +301,10 @@ def bottom_stats(specs: list[dict], models) -> StatsGrid:
 
 def build_table(temperature_models, wetbulb_models) -> str:
     temperature_q_values, wetbulb_q_values = sharpened_q_values(
-        temperature_models, wetbulb_models
+        temperature_models, wetbulb_models, differential_impact_stats
+    )
+    temperature_heat_q_values, wetbulb_heat_q_values = sharpened_q_values(
+        temperature_models, wetbulb_models, heat_stats
     )
     observations_rows = make_row(
         "Observations", [f"{int(model.stats['N']):,}" for model in temperature_models]
@@ -301,12 +313,20 @@ def build_table(temperature_models, wetbulb_models) -> str:
         TABLE_TEMPLATE.replace(
             "{temperature_panel}",
             panel_rows(
-                "7-day mean Temperature", temperature_models, temperature_q_values
+                "7-day mean Temperature",
+                temperature_models,
+                temperature_q_values,
+                temperature_heat_q_values,
             ),
         )
         .replace(
             "{wetbulb_panel}",
-            panel_rows("7-day mean Wet-bulb", wetbulb_models, wetbulb_q_values),
+            panel_rows(
+                "7-day mean Wet-bulb",
+                wetbulb_models,
+                wetbulb_q_values,
+                wetbulb_heat_q_values,
+            ),
         )
         .replace("{observations_row}", observations_rows)
         .replace("{group_mean_row}", stressed_group_proportion_row(TABLE_SPECS))
