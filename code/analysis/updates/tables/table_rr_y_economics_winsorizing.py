@@ -2,10 +2,10 @@
 
 Run from the repo root:
 
-    uv run python code/analysis/updates/economics_winsorizing_table.py
+    uv run python code/analysis/updates/tables/table_rr_y_economics_winsorizing.py
 
 Responds to Reviewer 2, minor comment 1. Writes
-output/tables/table_i_economics_winsorizing.tex.
+output/tables/table_rr_y_economics_winsorizing.tex.
 
 The paper caps monetary outcomes at the 95th percentile (winsorized() in
 table_i_economics.py). This table repeats the three economic regressions the
@@ -119,7 +119,7 @@ def build_table() -> str:
 
 def main() -> None:
     TABLE_OUTPUT.mkdir(parents=True, exist_ok=True)
-    (TABLE_OUTPUT / "table_i_economics_winsorizing.tex").write_text(
+    (TABLE_OUTPUT / "table_rr_y_economics_winsorizing.tex").write_text(
         build_table(), encoding="utf-8"
     )
 

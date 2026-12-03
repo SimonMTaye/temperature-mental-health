@@ -2,10 +2,10 @@
 
 Run from the repo root:
 
-    uv run python code/analysis/updates/temperature_match_level_table.py
+    uv run python code/analysis/updates/tables/table_rr_w_kecamatan_match_only.py
 
 Responds to Reviewer 3, comment 9. Writes
-output/tables/table_b_kecamatan_match_only.tex.
+output/tables/table_rr_w_kecamatan_match_only.tex.
 
 About 1% of respondents could be matched only to a kabupaten or province
 polygon (match_level != "kecamatan"), so their temperature is measured at
@@ -19,12 +19,12 @@ from dataclasses import replace
 
 from analysis.tables_v2.table_b_temperature_and_shock_effects import (
     TABLE_SPECS,
-    differential_impact_row,
+    differential_impact_stats,
     regression_runner,
     wetbulb_specs,
 )
 from library.config import TABLE_OUTPUT
-from library.table_builder import make_row
+from library.table_builder import coefficient_rows, make_row
 
 TABLE_TEMPLATE = r"""
 \begin{tabular}{@{}lccccccc}
@@ -61,7 +61,9 @@ def panel_rows(label: str, full_models, restricted_models) -> str:
         ("All Observations", full_models),
         ("Kecamatan-Level Temperature Only", restricted_models),
     ]:
-        coefs, ses = differential_impact_row(models)
+        coefs, ses = coefficient_rows(
+            "Differential Impact of Heat", differential_impact_stats(models)
+        )
         rows += [coefs.replace("Differential Impact of Heat", sample, 1), ses]
     return "\n".join(rows)
 
@@ -98,7 +100,7 @@ def build_table() -> str:
 
 def main() -> None:
     TABLE_OUTPUT.mkdir(parents=True, exist_ok=True)
-    (TABLE_OUTPUT / "table_b_kecamatan_match_only.tex").write_text(
+    (TABLE_OUTPUT / "table_rr_w_kecamatan_match_only.tex").write_text(
         build_table(), encoding="utf-8"
     )
 

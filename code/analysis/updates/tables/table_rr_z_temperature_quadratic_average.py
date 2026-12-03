@@ -2,10 +2,10 @@
 
 Run from the repo root:
 
-    uv run python code/analysis/updates/temperature_quadratic_table.py
+    uv run python code/analysis/updates/tables/table_rr_z_temperature_quadratic_average.py
 
 Responds to Reviewer 2, minor comment 2. Writes
-output/tables/table_temperature_quadratic.tex.
+output/tables/table_rr_z_temperature_quadratic_average.tex.
 
 Columns (1) and (3) are the paper's linear main-effect regressions
 (temperature_spec) for mean and wet-bulb temperature. Columns (2) and (4) add
@@ -122,7 +122,7 @@ def build_table() -> str:
 
 def main() -> None:
     TABLE_OUTPUT.mkdir(parents=True, exist_ok=True)
-    (TABLE_OUTPUT / "table_temperature_quadratic.tex").write_text(
+    (TABLE_OUTPUT / "table_rr_z_temperature_quadratic_average.tex").write_text(
         build_table(), encoding="utf-8"
     )
 

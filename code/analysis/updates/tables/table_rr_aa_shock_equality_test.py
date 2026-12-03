@@ -6,36 +6,43 @@ sample, regressors and fixed effects, and standard errors are clustered by distr
 across the stack, so respondents who appear in more than one design are accounted
 for. Two Wald tests on the three interaction coefficients: all equal, and all zero.
 
-Writes table_r2_4.tex next to this script; the file compiles on its own.
+Writes output/tables/table_rr_aa_shock_equality_test.tex; the file compiles on its own.
 
 Run from the repository root:
-uv run python referee_response/other_tables/R2_4_equality_test/shock_equality_table.py
+uv run python code/analysis/updates/tables/table_rr_aa_shock_equality_test.py
 """
-
-import pathlib
 
 import numpy as np
 import pandas as pd
 import pyfixest as pf
+from library.config import TABLE_OUTPUT
+from library.specs import ANALYSIS_INPUT
 from scipy import stats
 
-HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
-INPUT = ROOT / "data" / "generated" / "30_analysis_table_input.parquet"
-
 CONTROLS = [
-    "age", "female", "edu_yrs_nullable", "married", "widowed", "divorced",
-    "ethnicity_nullable", "religion_nullable",
+    "age",
+    "female",
+    "edu_yrs_nullable",
+    "married",
+    "widowed",
+    "divorced",
+    "ethnicity_nullable",
+    "religion_nullable",
 ]
 HEATS = {"tmean_7d": "Mean temperature", "wetbulb_7d": "Wet-bulb temperature"}
 # name: (label, group, post, IFLS5 only)
 DESIGNS = {
     "palm": ("Palm shock (Table 3, column 1)", "palm_farmer_hh_ifls4", "ifls5", False),
-    "fuel": ("Fuel subsidy cut (Table 3, column 4)", "urban_vehicle_hh_ifls4", "post_subsidy", True),
+    "fuel": (
+        "Fuel subsidy cut (Table 3, column 4)",
+        "urban_vehicle_hh_ifls4",
+        "post_subsidy",
+        True,
+    ),
     "jobloss": ("Job loss (Table 3, column 7)", "job_loss_180d", None, False),
 }
 
-data = pd.read_parquet(INPUT)
+data = pd.read_parquet(ANALYSIS_INPUT)
 data["ifls5"] = (data["wave"] == "IFLS5").astype(int)
 data["month_year"] = data["month"].astype(str) + "_" + data["year"].astype(str)
 
@@ -43,7 +50,16 @@ data["month_year"] = data["month"].astype(str) + "_" + data["year"].astype(str)
 def design_frame(design: str, heat: str) -> tuple[pd.DataFrame, list[str], str]:
     """Rows and regressors of one design. Returns the frame, regressor names, target term."""
     _, group, post, ifls5_only = DESIGNS[design]
-    needed = ["cesd_z", heat, group, "month", "year", "gadm_fullcode", "kabupaten_full_code", *CONTROLS]
+    needed = [
+        "cesd_z",
+        heat,
+        group,
+        "month",
+        "year",
+        "gadm_fullcode",
+        "kabupaten_full_code",
+        *CONTROLS,
+    ]
     df = data.loc[data["ifls5"] == 1] if ifls5_only else data
     df = df.dropna(subset=needed + ([post] if post else [])).copy()
     while True:
@@ -62,7 +78,12 @@ def design_frame(design: str, heat: str) -> tuple[pd.DataFrame, list[str], str]:
     target = "G_T"
     if post:
         p = df[post].astype(float)
-        df["P"], df["G_P"], df["P_T"], df["G_P_T"] = p, g * p, p * df["T"], g * p * df["T"]
+        df["P"], df["G_P"], df["P_T"], df["G_P_T"] = (
+            p,
+            g * p,
+            p * df["T"],
+            g * p * df["T"],
+        )
         regressors += ["P", "G_P", "P_T", "G_P_T"]
         target = "G_P_T"
     return df, regressors + CONTROLS, target
@@ -79,10 +100,16 @@ for heat in HEATS:
         df, regressors, target = design_frame(design, heat)
         model = pf.feols(
             f"cesd_z ~ {' + '.join(regressors)} | month_year + gadm_fullcode",
-            data=df, vcov={"CRV1": "kabupaten_full_code"},
+            data=df,
+            vcov={"CRV1": "kabupaten_full_code"},
         )
         row = model.tidy().loc[target]
-        separate[design] = (row["Estimate"], row["Std. Error"], row["Pr(>|t|)"], int(model._N))
+        separate[design] = (
+            row["Estimate"],
+            row["Std. Error"],
+            row["Pr(>|t|)"],
+            int(model._N),
+        )
         # Equation-specific copies of the regressors and fixed effects for the stack.
         block = df[["cesd_z", "kabupaten_full_code", "pidlink", "wave"]].copy()
         for regressor in regressors:
@@ -92,10 +119,13 @@ for heat in HEATS:
         block["fe_place"] = design + "_" + df["gadm_fullcode"].astype(str)
         blocks.append(block)
         targets.append(f"{design}__{target}")
-    stack = pd.concat(blocks, ignore_index=True).fillna({term: 0.0 for term in stack_terms})
+    stack = pd.concat(blocks, ignore_index=True).fillna(
+        {term: 0.0 for term in stack_terms}
+    )
     stacked = pf.feols(
         f"cesd_z ~ {' + '.join(stack_terms)} | fe_time + fe_place",
-        data=stack, vcov={"CRV1": "kabupaten_full_code"},
+        data=stack,
+        vcov={"CRV1": "kabupaten_full_code"},
     )
     names = list(stacked.tidy().index)
     index = [names.index(term) for term in targets]
@@ -103,7 +133,9 @@ for heat in HEATS:
     vcov = np.asarray(stacked._vcov)[np.ix_(index, index)]
     restrictions = np.array([[1.0, -1.0, 0.0], [1.0, 0.0, -1.0]])
     difference = restrictions @ beta
-    equal = float(difference @ np.linalg.inv(restrictions @ vcov @ restrictions.T) @ difference)
+    equal = float(
+        difference @ np.linalg.inv(restrictions @ vcov @ restrictions.T) @ difference
+    )
     zero = float(beta @ np.linalg.inv(vcov) @ beta)
     results[heat] = {
         "separate": separate,
@@ -112,8 +144,18 @@ for heat in HEATS:
         "person_waves": len(stack.drop_duplicates(["pidlink", "wave"])),
         "clusters": stack["kabupaten_full_code"].nunique(),
     }
-    print(heat, {d: tuple(round(v, 4) for v in s[:3]) + (s[3],) for d, s in separate.items()})
-    print("  stack coefficients", np.round(beta, 4), "equal", results[heat]["equal"], "zero", results[heat]["zero"])
+    print(
+        heat,
+        {d: tuple(round(v, 4) for v in s[:3]) + (s[3],) for d, s in separate.items()},
+    )
+    print(
+        "  stack coefficients",
+        np.round(beta, 4),
+        "equal",
+        results[heat]["equal"],
+        "zero",
+        results[heat]["zero"],
+    )
 
 
 def p_text(p: float) -> str:
@@ -121,20 +163,33 @@ def p_text(p: float) -> str:
 
 
 heats = list(HEATS)
-body = [r"\multicolumn{3}{l}{\textit{Panel A. Differential impact of heat, by design}} \\", r"\addlinespace[4pt]"]
+body = [
+    r"\multicolumn{3}{l}{\textit{Panel A. Differential impact of heat, by design}} \\",
+    r"\addlinespace[4pt]",
+]
 for design, (label, *_rest) in DESIGNS.items():
     cells = [results[h]["separate"][design] for h in heats]
-    body.append(f"{label} & " + " & ".join(f"{c[0]:.3f}{stars(c[2])}" for c in cells) + r" \\")
+    body.append(
+        f"{label} & " + " & ".join(f"{c[0]:.3f}{stars(c[2])}" for c in cells) + r" \\"
+    )
     body.append(" & " + " & ".join(f"({c[1]:.3f})" for c in cells) + r" \\")
 body += [
     r"\addlinespace[8pt]",
     r"\multicolumn{3}{l}{\textit{Panel B. Tests on the three coefficients}} \\",
     r"\addlinespace[4pt]",
-    r"Equal to each other: Wald $\chi^2(2)$ & " + " & ".join(f"{results[h]['equal'][0]:.2f}" for h in heats) + r" \\",
-    r"\quad $p$-value & " + " & ".join(p_text(results[h]["equal"][1]) for h in heats) + r" \\",
+    r"Equal to each other: Wald $\chi^2(2)$ & "
+    + " & ".join(f"{results[h]['equal'][0]:.2f}" for h in heats)
+    + r" \\",
+    r"\quad $p$-value & "
+    + " & ".join(p_text(results[h]["equal"][1]) for h in heats)
+    + r" \\",
     r"\addlinespace[4pt]",
-    r"All equal to zero: Wald $\chi^2(3)$ & " + " & ".join(f"{results[h]['zero'][0]:.2f}" for h in heats) + r" \\",
-    r"\quad $p$-value & " + " & ".join(p_text(results[h]["zero"][1]) for h in heats) + r" \\",
+    r"All equal to zero: Wald $\chi^2(3)$ & "
+    + " & ".join(f"{results[h]['zero'][0]:.2f}" for h in heats)
+    + r" \\",
+    r"\quad $p$-value & "
+    + " & ".join(p_text(results[h]["zero"][1]) for h in heats)
+    + r" \\",
     r"\addlinespace[8pt]",
 ]
 first = results[heats[0]]
@@ -183,4 +238,7 @@ table = (
     .replace("PERSONWAVES", f"{first['person_waves']:,}")
     .replace("CLUSTERS", f"{first['clusters']:,}")
 )
-(HERE / "table_r2_4.tex").write_text(table, encoding="utf-8")
+TABLE_OUTPUT.mkdir(parents=True, exist_ok=True)
+(TABLE_OUTPUT / "table_rr_aa_shock_equality_test.tex").write_text(
+    table, encoding="utf-8"
+)

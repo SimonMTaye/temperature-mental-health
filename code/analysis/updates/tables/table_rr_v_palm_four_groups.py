@@ -2,10 +2,10 @@
 
 Run from the repo root:
 
-    uv run python code/analysis/updates/palm_four_group_table.py
+    uv run python code/analysis/updates/tables/table_rr_v_palm_four_groups.py
 
 Responds to Reviewer 3, comment 2(a). Writes
-output/tables/table_palm_four_groups.tex.
+output/tables/table_rr_v_palm_four_groups.tex.
 
 The palm proxy is agricultural households in palm provinces. The table splits
 that comparison into its two parts: one individual-FE regression interacts
@@ -131,7 +131,7 @@ def build_table() -> str:
 
 def main() -> None:
     TABLE_OUTPUT.mkdir(parents=True, exist_ok=True)
-    (TABLE_OUTPUT / "table_palm_four_groups.tex").write_text(
+    (TABLE_OUTPUT / "table_rr_v_palm_four_groups.tex").write_text(
         build_table(), encoding="utf-8"
     )
 

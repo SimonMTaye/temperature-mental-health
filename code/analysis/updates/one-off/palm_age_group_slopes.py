@@ -2,7 +2,7 @@
 
 Run from the repo root to print the numbers:
 
-    uv run python code/analysis/updates/palm_age_group_slopes.py
+    uv run python code/analysis/updates/one-off/palm_age_group_slopes.py
 
 Responds to Reviewer 3, comment 1 (panel ageing): respondents are seven years
 older in IFLS5, so a change in heat sensitivity with age could load on the

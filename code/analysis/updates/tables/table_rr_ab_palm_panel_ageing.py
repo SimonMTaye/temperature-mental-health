@@ -5,23 +5,22 @@ Response to Reviewer 3, comment 1 (panel ageing). Column 1 is Table B column 2
 aged 40-59 and 60+ at the IFLS4 interview (under 40 is the reference) and lets
 those slopes change between waves. Panel A uses mean temperature, Panel B wet bulb.
 
-Writes table_r3_1e.tex next to this script; the file compiles on its own.
+Writes output/tables/table_rr_ab_palm_panel_ageing.tex; the file compiles on its own.
 
 Run from the repository root:
-uv run python referee_response/other_tables/R3_1e_panel_ageing/palm_panel_ageing_table.py
+uv run python code/analysis/updates/tables/table_rr_ab_palm_panel_ageing.py
 """
-
-import pathlib
 
 import pandas as pd
 import pyfixest as pf
-
-HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
-INPUT = ROOT / "data" / "generated" / "30_analysis_table_input.parquet"
+from library.config import TABLE_OUTPUT
+from library.specs import ANALYSIS_INPUT
 
 GROUP = "palm_farmer_hh_ifls4"
-HEATS = {"tmean_7d": "Panel A. Mean temperature", "wetbulb_7d": "Panel B. Wet-bulb temperature"}
+HEATS = {
+    "tmean_7d": "Panel A. Mean temperature",
+    "wetbulb_7d": "Panel B. Wet-bulb temperature",
+}
 CONTROLS = (
     "age + female + edu_yrs_nullable + married + widowed + divorced"
     " + ethnicity_nullable + religion_nullable"
@@ -30,12 +29,18 @@ AGE_GROUPS = {"age_40_59": "Age 40--59", "age_60_plus": "Age 60+"}
 
 # Sample: Table B column 2. Complete outcome, heat, palm status and controls,
 # respondents observed in both waves, no singleton kecamatan or month-year cells.
-df = pd.read_parquet(INPUT)
+df = pd.read_parquet(ANALYSIS_INPUT)
 df["ifls5"] = (df["wave"] == "IFLS5").astype(int)
 df = df.dropna(
     subset=[
-        "cesd_z", "tmean_7d", GROUP, "month", "year", "gadm_fullcode",
-        "kabupaten_full_code", *[column.strip() for column in CONTROLS.split("+")],
+        "cesd_z",
+        "tmean_7d",
+        GROUP,
+        "month",
+        "year",
+        "gadm_fullcode",
+        "kabupaten_full_code",
+        *[column.strip() for column in CONTROLS.split("+")],
     ]
 )
 while True:
@@ -70,7 +75,9 @@ def cell(tidy: pd.DataFrame, term: str) -> tuple[str, str]:
 body = []
 for heat, panel in HEATS.items():
     base = f"cesd_z ~ {heat} + P:ifls5:{heat} + P:{heat} + ifls5:{heat} + P:ifls5 + {CONTROLS}"
-    age_terms = "".join(f" + {g}:{heat} + {g}:ifls5 + {g}:ifls5:{heat}" for g in AGE_GROUPS)
+    age_terms = "".join(
+        f" + {g}:{heat} + {g}:ifls5 + {g}:ifls5:{heat}" for g in AGE_GROUPS
+    )
     models = [
         pf.feols(
             formula + " | month^year + gadm_fullcode + pidlink",
@@ -81,10 +88,14 @@ for heat, panel in HEATS.items():
     ]
     tidies = [model.tidy() for model in models]
     body += [rf"\multicolumn{{3}}{{l}}{{\textit{{{panel}}}}} \\", r"\addlinespace[4pt]"]
-    rows = {f"P:ifls5:{heat}": "Palm proxy"} | {f"{g}:ifls5:{heat}": label for g, label in AGE_GROUPS.items()}
+    rows = {f"P:ifls5:{heat}": "Palm proxy"} | {
+        f"{g}:ifls5:{heat}": label for g, label in AGE_GROUPS.items()
+    }
     for term, label in rows.items():
         cells = [cell(tidy, term) for tidy in tidies]
-        body.append(rf"{label} $\times$ IFLS5 $\times T$ & {cells[0][0]} & {cells[1][0]} \\")
+        body.append(
+            rf"{label} $\times$ IFLS5 $\times T$ & {cells[0][0]} & {cells[1][0]} \\"
+        )
         body.append(rf" & {cells[0][1]} & {cells[1][1]} \\")
         print(heat, term, [c for c in cells])
     body.append(r"\addlinespace[8pt]")
@@ -148,4 +159,5 @@ table = (
     .replace("PALM", f"{palm_respondents:,}")
     .replace("DIST", f"{districts:,}")
 )
-(HERE / "table_r3_1e.tex").write_text(table, encoding="utf-8")
+TABLE_OUTPUT.mkdir(parents=True, exist_ok=True)
+(TABLE_OUTPUT / "table_rr_ab_palm_panel_ageing.tex").write_text(table, encoding="utf-8")

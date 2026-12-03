@@ -2,10 +2,10 @@
 
 Run from the repo root:
 
-    uv run python code/analysis/updates/palm_clustering_table.py
+    uv run python code/analysis/updates/tables/table_rr_x_palm_clustering.py
 
 Responds to Reviewer 3, comment 10. Writes
-output/tables/table_palm_clustering.tex.
+output/tables/table_rr_x_palm_clustering.tex.
 
 For the three palm columns of Table B, the coefficient is unchanged and the
 standard error is recomputed three ways:
@@ -115,7 +115,7 @@ def build_table() -> str:
 
 def main() -> None:
     TABLE_OUTPUT.mkdir(parents=True, exist_ok=True)
-    (TABLE_OUTPUT / "table_palm_clustering.tex").write_text(
+    (TABLE_OUTPUT / "table_rr_x_palm_clustering.tex").write_text(
         build_table(), encoding="utf-8"
     )
 

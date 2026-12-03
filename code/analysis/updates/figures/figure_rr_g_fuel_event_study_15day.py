@@ -9,10 +9,11 @@ Interviews 61 or more days before the cut (13 days of fieldwork) are in the regr
 but not shown in the figure. Interviews 150 or more days after the cut are one window.
 
 Run from the repository root:
-uv run python referee_response/other_tables/R2_3_event_study_15day/fuel_event_study_15day.py
-"""
+uv run python code/analysis/updates/figures/figure_rr_g_fuel_event_study_15day.py
 
-import pathlib
+Writes output/figures/figure_rr_g_fuel_event_study_15day.{png,pdf} and the
+plotted estimates to output/figures/figure_rr_g_fuel_event_study_15day.csv.
+"""
 
 import matplotlib
 
@@ -21,10 +22,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pyfixest as pf
+from library.config import FIGURE_OUTPUT
+from library.specs import ANALYSIS_INPUT
 
-HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
-INPUT = ROOT / "data" / "generated" / "30_analysis_table_input.parquet"
+OUTPUT_STEM = FIGURE_OUTPUT / "figure_rr_g_fuel_event_study_15day"
 
 HEAT = "tmean_7d"
 GROUP = "urban_vehicle_hh_ifls4"
@@ -40,12 +41,18 @@ REFERENCE = -1  # -15 to -1 days
 
 # Sample: IFLS5 respondents with complete outcome, heat, group and controls,
 # in kecamatan with more than one respondent (Table B column 4).
-df = pd.read_parquet(INPUT)
+df = pd.read_parquet(ANALYSIS_INPUT)
 df = df.loc[df["wave"] == "IFLS5"].copy()
 df = df.dropna(
     subset=[
-        "cesd_z", HEAT, GROUP, "interview_datetime", "month", "year",
-        "gadm_fullcode", "kabupaten_full_code",
+        "cesd_z",
+        HEAT,
+        GROUP,
+        "interview_datetime",
+        "month",
+        "year",
+        "gadm_fullcode",
+        "kabupaten_full_code",
         *[column.strip() for column in CONTROLS.split("+")],
     ]
 )
@@ -87,22 +94,31 @@ for window in windows:
     if window == REFERENCE:
         row.update(estimate=0.0, se=0.0, lower=0.0, upper=0.0, p=np.nan)
     else:
-        term = [t for t in tidy.index if set(t.split(":")) == {"V", name(window), HEAT}][0]
+        term = [
+            t for t in tidy.index if set(t.split(":")) == {"V", name(window), HEAT}
+        ][0]
         coefficient = tidy.loc[term]
         row.update(
-            estimate=coefficient["Estimate"], se=coefficient["Std. Error"],
-            lower=coefficient["2.5%"], upper=coefficient["97.5%"], p=coefficient["Pr(>|t|)"],
+            estimate=coefficient["Estimate"],
+            se=coefficient["Std. Error"],
+            lower=coefficient["2.5%"],
+            upper=coefficient["97.5%"],
+            p=coefficient["Pr(>|t|)"],
         )
     rows.append(row)
 results = pd.DataFrame(rows)
-results.to_csv(HERE / "fuel_event_study_15day.csv", index=False)
-print(f"Observations: {int(model._N):,}; districts: {df['kabupaten_full_code'].nunique()}")
+FIGURE_OUTPUT.mkdir(parents=True, exist_ok=True)
+results.to_csv(OUTPUT_STEM.with_suffix(".csv"), index=False)
+print(
+    f"Observations: {int(model._N):,}; districts: {df['kabupaten_full_code'].nunique()}"
+)
 print(results.round(3).to_string(index=False))
 
 shown = results.loc[results["window"] > FIRST_WINDOW].reset_index(drop=True)
 x = np.arange(len(shown))
 labels = [
-    "150+" if w == LAST_WINDOW
+    "150+"
+    if w == LAST_WINDOW
     else f"{w * WINDOW_DAYS}\nto {w * WINDOW_DAYS + WINDOW_DAYS - 1}".replace("-", "−")
     for w in shown["window"]
 ]
@@ -115,12 +131,17 @@ ax.axvspan(cut_x, len(shown) - 0.5, color="firebrick", alpha=0.05, lw=0)
 ax.axhline(0, color="0.5", lw=0.8)
 ax.axvline(cut_x, color="firebrick", ls="--", lw=1)
 ax.errorbar(
-    x[estimated], shown.loc[estimated, "estimate"],
+    x[estimated],
+    shown.loc[estimated, "estimate"],
     yerr=[
         shown.loc[estimated, "estimate"] - shown.loc[estimated, "lower"],
         shown.loc[estimated, "upper"] - shown.loc[estimated, "estimate"],
     ],
-    fmt="o", color="navy", capsize=3, ms=5, lw=1.2,
+    fmt="o",
+    color="navy",
+    capsize=3,
+    ms=5,
+    lw=1.2,
 )
 ax.plot(reference_x, 0, "o", mfc="white", mec="navy", ms=6)
 ax.text(reference_x, -0.03, "reference", ha="center", fontsize=8, color="0.3")
@@ -134,13 +155,19 @@ ax.set_ylabel(
     fontsize=9,
 )
 ax.set_xlabel("Days from the fuel subsidy cut (15-day windows)", fontsize=9)
-ax.text((cut_x - 0.5) / 2, 0.375, "Before the cut", ha="center", fontsize=9, color="0.3")
 ax.text(
-    (cut_x + len(shown) - 0.5) / 2, 0.375, "After the fuel subsidy cut (18 Nov 2014)",
-    ha="center", fontsize=9, color="firebrick",
+    (cut_x - 0.5) / 2, 0.375, "Before the cut", ha="center", fontsize=9, color="0.3"
+)
+ax.text(
+    (cut_x + len(shown) - 0.5) / 2,
+    0.375,
+    "After the fuel subsidy cut (18 Nov 2014)",
+    ha="center",
+    fontsize=9,
+    color="firebrick",
 )
 for side in ["top", "right"]:
     ax.spines[side].set_visible(False)
 fig.tight_layout()
 for extension in ["png", "pdf"]:
-    fig.savefig(HERE / f"fuel_event_study_15day.{extension}", dpi=200)
+    fig.savefig(OUTPUT_STEM.with_suffix(f".{extension}"), dpi=200)
