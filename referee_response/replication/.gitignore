@@ -1,0 +1,4 @@
+extra_data/*.parquet
+results/
+figures/
+__pycache__/

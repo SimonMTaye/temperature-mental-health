@@ -9,10 +9,10 @@ Panels B and C are unchanged.
 The descriptives are kecamatan-date weighted: each unique
 kecamatan_full_code x interview_date x wave observation contributes once.
 
-Writes figure_a_temperature_descriptives.pdf and .png next to this script.
+Writes figures/figure_a_temperature_descriptives.pdf and .png in this folder.
 
 Run from the repository root:
-uv run python referee_response/other_tables/Figure_1_temperature_distribution/figure_a_temperature_descriptives.py
+uv run python referee_response/replication/figure_1_temperature_distribution.py
 """
 
 from pathlib import Path
@@ -35,8 +35,9 @@ from plotnine import (
 )
 
 HERE = Path(__file__).resolve().parent
-PROJECT = HERE.parents[2]
-FIGURE_OUTPUT = HERE
+PROJECT = HERE.parents[1]
+FIGURE_OUTPUT = HERE / "figures"
+FIGURE_OUTPUT.mkdir(exist_ok=True)
 ANALYSIS_INPUT = PROJECT / "data" / "generated" / "30_analysis_table_input.parquet"
 PDF_OUTPUT = FIGURE_OUTPUT / "figure_a_temperature_descriptives.pdf"
 PNG_OUTPUT = FIGURE_OUTPUT / "figure_a_temperature_descriptives.png"
