@@ -14,25 +14,17 @@ To run the cleaning pipeline:
 Note: this requires access to the raw data
 
 
-## Deploying the Website
-
-The repository uses "hooks" or simple scripts, that run every time you commit to
-render the preview of results and then share it online. Below are instructions 
-on setting it up
-
-
-Enable the repo-managed pre-commit hook once per clone:
-
-```sh
-git config core.hooksPath .githooks
-```
-
-The hook renders `code/preview/preview.qmd` to `docs/index.html` locally and
-stages the rendered page with `git add docs/index.html`. GitHub Pages serves this
-as the root preview page for the site and PR previews.
-
-
 # Sources
 
-- GADM file (geographic boundaries) download from this link:
-  - https://geodata.ucdavis.edu/gadm/gadm4.1/gpkg/gadm41_IDN.gpkg
+- GADM 3.6 Indonesia boundaries (geographic boundaries): download
+  [gadm36_IDN_gpkg.zip](https://geodata.ucdavis.edu/gadm/gadm3.6/gpkg/gadm36_IDN_gpkg.zip),
+  unzip, and place `gadm36_IDN.gpkg` at `data/raw/gadm36_IDN.gpkg`
+  (`GADM_PATH` in `code/data/config.py`). The pipeline reads layers
+  `gadm36_IDN_1`/`2`/`3`, so GADM 4.1 will not work as a drop-in.
+- World Bank Commodity Price Data (the "Pink Sheet"): monthly prices from
+  [CMO-Historical-Data-Monthly.xlsx](https://thedocs.worldbank.org/en/doc/18675f1d1639c7a34d463f59263ba0a2-0050012025/related/CMO-Historical-Data-Monthly.xlsx)
+  ([landing page](https://www.worldbank.org/en/research/commodity-markets)),
+  kept at `data/raw/CMO-Historical-Data-Monthly.xlsx`. The pipeline does not
+  read the file at run time: the palm-oil series (Malaysia FOB, USD/MT, January
+  2025 release) is hard-coded in `code/data/_commodity_prices.py`. The link
+  serves the latest release, whose historical values may be revised.
