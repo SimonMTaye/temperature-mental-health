@@ -14,6 +14,7 @@ picked up automatically. One-off scripts in updates/one-off are not run.
 """
 
 import runpy
+import sys
 from pathlib import Path
 
 from analysis.tables_v2.main import main as make_main_tables
@@ -32,7 +33,12 @@ def run_script(script: Path) -> None:
     """Run one standalone result script as if called from the command line."""
     name = script.relative_to(ANALYSIS)
     log(f"{name} started")
-    runpy.run_path(str(script), run_name="__main__")
+    # `python <file>` puts the script's folder on sys.path; run_path does not.
+    sys.path.insert(0, str(script.parent))
+    try:
+        runpy.run_path(str(script), run_name="__main__")
+    finally:
+        sys.path.remove(str(script.parent))
     log(f"{name} completed")
 
 
