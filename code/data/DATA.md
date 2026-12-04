@@ -121,7 +121,7 @@ when the interface fits.
   is hard-coded by default; `COMMODITY_PRICE_SOURCE` in `config.py` switches it
   to the World Bank Pink Sheet spreadsheet.
 - `_commodity_prices_from_pinksheet.py`: reads monthly prices from the Pink Sheet
-  (`PINK_SHEET_PATH`), checking it is the January 2025 release.
+  (`PINK_SHEET_PATH`); any release with the standard layout works.
 
 ## Anti-patterns
 - Do not duplicate this guide's data-pipeline rules in `AGENTS.md`; keep

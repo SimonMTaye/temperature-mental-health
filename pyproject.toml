@@ -25,6 +25,7 @@ dependencies = [
 clean = "data.main:main"
 preview = "scripts.preview:main"
 tables = "analysis.tables_v2.main:main"
+results = "analysis.main:main"
 
 [build-system]
 requires = ["setuptools>=69"]
