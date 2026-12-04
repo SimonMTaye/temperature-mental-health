@@ -3,22 +3,11 @@
 
 - Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
 - Run `uv sync` to fetch all dependencies
+- Run `uv run clean`
+  - **Note**: this requires access to the raw data (see below)
 - Run `uv run results`
   - Outputs go to `./output`
 
-Alternatively, you can run different pieces of the replication package
-
-## Cleaning
-
-`uv run clean`
-
-Note: this requires access to the raw data (see below)
-
-## Tables
-
-`uv run tables`
-
-Builds the main tables (A-N) only.
 
 # Sources for raw data
 
