@@ -1,127 +1,35 @@
-"""Economic effects of the shocks with outcomes winsorized at the 95th or 99th percentile.
+"""Table R2.M1: household work income winsorized at the 95th and 99th percentile.
 
-Run from the repo root:
+Reviewer 2, minor comment 1. The two columns of the paper's Table A.5 (palm shock and
+job loss) with the outcome capped at the 95th percentile, as in the paper, and at the
+99th percentile. The DV mean is the mean of the capped outcome over the analysis file,
+as in the paper's table.
 
-    uv run python code/analysis/updates/tables/table_rr_y_economics_winsorizing.py
-
-Responds to Reviewer 2, minor comment 1. Writes
-output/tables/table_rr_y_economics_winsorizing.tex.
-
-The paper caps monetary outcomes at the 95th percentile (winsorized() in
-table_i_economics.py). This table repeats the three economic regressions the
-text cites with the cap moved to the 99th percentile:
-    (1) Table I, palm shock:  household work income on palm x IFLS5.
-    (2) Table I, job loss:    household work income on recent job loss.
-    (3) Table C, post subsidy: transport and fuel spending on the post-cut
-        indicator among IFLS5 urban vehicle-owning households.
-As in the paper, the cap is computed on the full analysis sample before any
-sample restriction. The lower tail is not capped: the 1st percentile of both
-outcomes is zero.
+Run from the repository root:
+uv run python referee_response/replication/r2_m1_winsorizing.py
 """
 
-from analysis.tables_v2.table_i_economics import (
-    earnings_variable,
-    transportation_spending_variable,
-)
-from library.caching import run_regression_with_caching
-from library.config import TABLE_OUTPUT
-from library.render import RegressionSpec
-from library.specs import CONTROLS, FE_NO_WAVE, FE_WAVE, JOB_LOSS_MAIN, analysis_df
-from library.table_builder import coefficient_rows, make_row
+import pyfixest as pf
 
-CAPS = [(0.95, "95th Percentile (Paper)"), (0.99, "99th Percentile")]
+from _common import CLUSTER, CONTROLS, Results, load
 
-TABLE_TEMPLATE = r"""
-\begin{tabular}{@{}lccc}
-\toprule
- & \multicolumn{2}{c}{Household Work Income} & \shortstack{Transport and\\Fuel Spending} \\
-\cmidrule(lr){2-3} \cmidrule(lr){4-4}
- & Palm Shock & Job Loss & \shortstack{Vehicle Owners\\Post Subsidy} \\
-\cmidrule(lr){2-2} \cmidrule(lr){3-3} \cmidrule(lr){4-4}
- & (1) & (2) & (3) \\
-\midrule\addlinespace[2.5pt]
-{cap_panels}
-\midrule\addlinespace[2.5pt]
-Kecamatan & x & x & x \\
-Month-Year & x & x & x \\
-Demographic Controls & x & x & - \\
-\midrule\addlinespace[2.5pt]
-{observations_row}
-\bottomrule
-\end{tabular}
-"""
+OUTCOME = "job_earnings_hh_real_usd"
 
 
-def capped_specs(cap: float) -> list[tuple[RegressionSpec, str]]:
-    """The three regressions with both outcomes capped at the given quantile."""
-    df = analysis_df.copy()
-    for outcome in [earnings_variable, transportation_spending_variable]:
-        df[outcome] = df[outcome].clip(upper=df[outcome].quantile(cap))
-    vehicle_owners = df[df["ifls5"] & (df["urban_vehicle_hh_ifls4"] == 1)].copy()
-    regressions = [
-        (
-            f"{earnings_variable} ~ palm_farmer_hh_ifls4 * ifls5 + {CONTROLS} | {FE_NO_WAVE}",
-            df,
-            "palm_farmer_hh_ifls4:ifls5",
-        ),
-        (
-            f"{earnings_variable} ~ {JOB_LOSS_MAIN} + {CONTROLS} | {FE_NO_WAVE}",
-            df,
-            JOB_LOSS_MAIN,
-        ),
-        (
-            f"{transportation_spending_variable} ~ post_subsidy | {FE_WAVE}",
-            vehicle_owners,
-            "post_subsidy",
-        ),
-    ]
-    return [
-        (
-            RegressionSpec(
-                title=f"Economic effect, cap {cap}",
-                formula=formula,
-                df=data,
-                tags=frozenset(["economics", "winsorizing"]),
-                show_terms=frozenset([term]),
-            ),
-            term,
-        )
-        for formula, data, term in regressions
-    ]
-
-
-def build_table() -> str:
-    panels = []
-    for cap, label in CAPS:
-        specs = capped_specs(cap)
-        models = [run_regression_with_caching(spec) for spec, _ in specs]
-        coefs, ses = coefficient_rows(
-            "Shock Effect",
-            [
-                tuple(
-                    float(model.coef_table.loc[term, key]) for key in ["b", "se", "p"]
-                )
-                for model, (_, term) in zip(models, specs)
-            ],
-            formatting=".2f",
-        )
-        panels += [
-            rf"\multicolumn{{4}}{{l}}{{\text{{Winsorized at the {label}}}}} \\",
-            r"\midrule",
-            coefs,
-            ses,
-        ]
-    return TABLE_TEMPLATE.replace("{cap_panels}", "\n".join(panels)).replace(
-        "{observations_row}",
-        make_row("Observations", [int(model.stats["N"]) for model in models]),
-    )
-
-
-def main() -> None:
-    TABLE_OUTPUT.mkdir(parents=True, exist_ok=True)
-    (TABLE_OUTPUT / "table_rr_y_economics_winsorizing.tex").write_text(
-        build_table(), encoding="utf-8"
-    )
+def main():
+    df, out = load(), Results("r2_m1")
+    df["P"] = df["palm_farmer_hh_ifls4"].astype(float)
+    df["J"] = df["job_loss_180d"].astype(float)
+    for cap in [0.95, 0.99]:
+        d = df.copy()
+        d[OUTCOME] = d[OUTCOME].clip(upper=d[OUTCOME].quantile(cap))
+        out.add(f"p{int(cap * 100)}|dv_mean", estimate=d[OUTCOME].mean())
+        for label, rhs, name in [("palm_shock", "P*ifls5", "P:ifls5"), ("job_loss", "J", "J")]:
+            model = pf.feols(f"{OUTCOME} ~ {rhs} + {CONTROLS} | month^year + gadm_fullcode",
+                             data=d, vcov=CLUSTER)
+            out.add_row(f"p{int(cap * 100)}|{label}", model.tidy().loc[name], model._N)
+            out.add(f"p{int(cap * 100)}|{label}|r2", estimate=model._r2)
+    out.save()
 
 
 if __name__ == "__main__":
