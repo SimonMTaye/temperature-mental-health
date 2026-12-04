@@ -1,6 +1,16 @@
-"""Commodity-price helpers used by data builds and analysis scripts."""
+"""Commodity-price helpers used by data builds and analysis scripts.
 
-PALM_PRICE_FULL = {
+PALM_PRICE_FULL comes from the source set by config.COMMODITY_PRICE_SOURCE:
+the hard-coded PALM_PRICE_MANUAL below ("manual", default), or the World Bank
+Pink Sheet spreadsheet ("pink_sheet"). Both give identical values for the
+January 2025 release.
+"""
+
+from data._commodity_prices_from_pinksheet import read_palm_price
+from data.config import COMMODITY_PRICE_SOURCE
+
+# World Bank Pink Sheet, "Palm oil" column (Malaysia FOB, USD/MT), Jan 2025 release.
+PALM_PRICE_MANUAL = {
     (2007, 1): 637.59,
     (2007, 2): 645.20,
     (2007, 3): 660.93,
@@ -111,77 +121,12 @@ PALM_PRICE_FULL = {
     (2015, 12): 607.38,
 }
 
-RUBBER_PRICE = {
-    (2007, 6): 2.32,
-    (2007, 7): 2.33,
-    (2007, 8): 2.13,
-    (2007, 9): 2.40,
-    (2007, 10): 2.44,
-    (2007, 11): 2.52,
-    (2007, 12): 2.47,
-    (2008, 1): 2.68,
-    (2008, 2): 2.90,
-    (2008, 3): 3.09,
-    (2008, 4): 3.08,
-    (2008, 5): 3.15,
-    (2008, 6): 3.43,
-    (2008, 7): 3.18,
-    (2008, 8): 2.82,
-    (2008, 9): 2.50,
-    (2014, 8): 1.78,
-    (2014, 9): 1.67,
-    (2014, 10): 1.53,
-    (2014, 11): 1.52,
-    (2014, 12): 1.54,
-    (2015, 1): 1.58,
-    (2015, 2): 1.59,
-    (2015, 3): 1.52,
-    (2015, 4): 1.52,
-    (2015, 5): 1.62,
-    (2015, 6): 1.61,
-    (2015, 7): 1.52,
-    (2015, 8): 1.38,
-    (2015, 9): 1.38,
-    (2015, 10): 1.40,
-    (2015, 11): 1.32,
-    (2015, 12): 1.30,
-}
-
-COFFEE_PRICE = {
-    (2007, 6): 88.4,
-    (2007, 7): 92.8,
-    (2007, 8): 91.9,
-    (2007, 9): 95.6,
-    (2007, 10): 93.5,
-    (2007, 11): 96.0,
-    (2007, 12): 99.4,
-    (2008, 1): 109.1,
-    (2008, 2): 110.4,
-    (2008, 3): 113.0,
-    (2008, 4): 116.4,
-    (2008, 5): 119.2,
-    (2008, 6): 116.0,
-    (2008, 7): 117.4,
-    (2008, 8): 112.0,
-    (2008, 9): 100.4,
-    (2014, 8): 100.5,
-    (2014, 9): 99.2,
-    (2014, 10): 102.4,
-    (2014, 11): 92.6,
-    (2014, 12): 90.0,
-    (2015, 1): 88.4,
-    (2015, 2): 86.9,
-    (2015, 3): 80.0,
-    (2015, 4): 78.1,
-    (2015, 5): 80.5,
-    (2015, 6): 80.6,
-    (2015, 7): 80.5,
-    (2015, 8): 78.3,
-    (2015, 9): 76.9,
-    (2015, 10): 73.6,
-    (2015, 11): 70.3,
-    (2015, 12): 71.4,
-}
+if COMMODITY_PRICE_SOURCE == "manual":
+    PALM_PRICE_FULL = PALM_PRICE_MANUAL
+elif COMMODITY_PRICE_SOURCE == "pink_sheet":
+    PALM_PRICE_FULL = read_palm_price()
+else:
+    raise ValueError(f"Unknown COMMODITY_PRICE_SOURCE: {COMMODITY_PRICE_SOURCE!r}")
 
 PALM_PROVS = {
     11,

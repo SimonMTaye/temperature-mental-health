@@ -32,6 +32,12 @@ FIGURES = OUTPUT / "figures"
 
 # Shared external resources.
 GADM_PATH = RAW_ROOT / "gadm36_IDN.gpkg"
+PINK_SHEET_PATH = RAW_ROOT / "CMO-Historical-Data-Monthly.xlsx"
+
+# Where the palm-oil price series in _commodity_prices.py comes from:
+#   "manual"     - values hard-coded in _commodity_prices.py (default; no file needed)
+#   "pink_sheet" - read from PINK_SHEET_PATH (World Bank Pink Sheet, any release)
+COMMODITY_PRICE_SOURCE = "manual"
 
 # NOTE: these uses Simon's credentials tied to the cornell account. Please ask an LLM
 # on authenticating earthengine's python API for advice on setting up your own account and logging in
