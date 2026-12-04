@@ -1,7 +1,9 @@
 """Build Figure A: temperature descriptives in the IFLS analysis sample.
 
 The figure describes interview-day temperature variation using the canonical
-analysis input. The descriptives are kecamatan-date weighted: each unique
+analysis input. Panel A overlays the distribution of the 7-day mean temperature
+(the main exposure in the regressions) on the distribution of the interview-day
+mean. The descriptives are kecamatan-date weighted: each unique
 kecamatan_full_code x interview_date x wave observation contributes once.
 
 Outputs:
@@ -21,6 +23,8 @@ from plotnine import (
     geom_point,
     ggplot,
     labs,
+    scale_color_manual,
+    scale_fill_manual,
     scale_x_continuous,
     theme,
     theme_minimal,
@@ -40,6 +44,7 @@ REQUIRED_COLUMNS = [
     "month",
     "year",
     "tmean_c",
+    "tmean_7d",
     "tmax_c",
     "tmin_c",
 ]
@@ -115,15 +120,32 @@ if __name__ == "__main__":
             "no same-month kabupaten observations are available in both waves"
         )
 
+    # Panel A overlays the interview-day mean and the 7-day mean (the main
+    # exposure in the regressions) for the same kecamatan-date observations.
+    distribution = df.melt(
+        id_vars=["kecamatan_full_code", "interview_date", "wave"],
+        value_vars=["tmean_c", "tmean_7d"],
+        var_name="measure",
+        value_name="temperature",
+    ).dropna(subset=["temperature"])
+    distribution["measure"] = pd.Categorical(
+        distribution["measure"].map(
+            {"tmean_c": "Interview-day mean", "tmean_7d": "7-day mean"}
+        ),
+        categories=["Interview-day mean", "7-day mean"],
+    )
     distribution_panel = (
-        ggplot(df, aes(x="tmean_c"))
-        + geom_histogram(binwidth=0.5)
+        ggplot(distribution, aes(x="temperature", fill="measure", color="measure"))
+        + geom_histogram(binwidth=0.5, position="identity", size=0.6)
+        + scale_fill_manual(values=["#b3b3b3", "#00000000"])
+        + scale_color_manual(values=["#b3b3b3", "#d95f02"])
         + labs(
             title="Panel A: Distribution of temperature",
-            x="Daily mean temperature (°C)",
+            x="Mean temperature (°C)",
             y="Observations",
         )
         + FIGURE_THEME
+        + theme(legend_title=element_blank())
     )
 
     monthly_panel = (
