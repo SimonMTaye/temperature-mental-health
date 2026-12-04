@@ -104,6 +104,11 @@ PIPELINE_LAYERS: tuple[tuple[PipelineStep, ...], ...] = (
         PipelineStep("28_build_sleep_duration", "sleep duration"),
     ),
     (PipelineStep("30_build_analysis_table_input", "analysis table input"),),
+    (
+        PipelineStep(
+            "31_build_referee_response_variables", "referee-response variables"
+        ),
+    ),
 )
 
 
