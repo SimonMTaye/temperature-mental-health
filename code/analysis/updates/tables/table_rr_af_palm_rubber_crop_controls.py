@@ -5,13 +5,13 @@ palm proxy and for households that report growing rubber, without and with contr
 reported crops x IFLS5 and crop price changes x IFLS5 (rice, maize, rubber, coffee).
 
 Reported crops come from data/generated/31_referee_response_variables.parquet (built by
-build_extra_variables.py from the raw IFLS4 farm-business module): the respondent's IFLS4
+code/data/31_build_referee_response_variables.py from the raw IFLS4 farm-business module): the respondent's IFLS4
 household grows a crop if it is one of the two main crops it reports. Crop prices are the
 World Bank Pink Sheet monthly prices already used by the repository
 (data/raw/CMO-Historical-Data-Monthly.xlsx).
 
 Run from the repository root:
-uv run python referee_response/replication/r3_2c_palm_rubber.py
+uv run python code/analysis/updates/tables/table_rr_af_palm_rubber_crop_controls.py
 """
 
 import sys
@@ -20,13 +20,28 @@ import numpy as np
 import pandas as pd
 import pyfixest as pf
 
-from _common import CLUSTER, CONTROLS, PINK_SHEET, SKIP_CODE, Results, load_with_extra, term
+from _rr_common import (
+    CLUSTER,
+    CONTROLS,
+    PINK_SHEET,
+    SKIP_CODE,
+    Results,
+    load_with_extra,
+    term,
+)
 
 HEAT = "tmean_7d"
 PALM = "palm_farmer_hh_ifls4"
 # crop: Pink Sheet column
-CROPS = {"rice": "Rice, Thai 5%", "maize": "Maize", "rubber": "Rubber, RSS3", "coffee": "Coffee, Robusta"}
-CONTROL_COLUMNS = ["unknown_post"] + [f"{kind}_{crop}_post" for crop in CROPS for kind in ["crop", "price"]]
+CROPS = {
+    "rice": "Rice, Thai 5%",
+    "maize": "Maize",
+    "rubber": "Rubber, RSS3",
+    "coffee": "Coffee, Robusta",
+}
+CONTROL_COLUMNS = ["unknown_post"] + [
+    f"{kind}_{crop}_post" for crop in CROPS for kind in ["crop", "price"]
+]
 # group: (indicator, indicator for households with an unknown crop report)
 GROUPS = {"palm": (PALM, None), "rubber": ("crop_rubber", "unknown_rubber")}
 
@@ -40,7 +55,9 @@ def crop_prices() -> pd.DataFrame:
     names = sheet.iloc[4].astype(str).str.strip().str.replace(r"\s+", " ", regex=True)
     body = sheet.iloc[6:]
     period = body[0].astype(str).str.extract(r"^(\d{4})M(\d{2})$")
-    out = pd.DataFrame({"year": pd.to_numeric(period[0]), "month": pd.to_numeric(period[1])})
+    out = pd.DataFrame(
+        {"year": pd.to_numeric(period[0]), "month": pd.to_numeric(period[1])}
+    )
     for crop, column in CROPS.items():
         (position,) = np.flatnonzero(names == column)
         out[crop] = pd.to_numeric(body[position], errors="coerce")
@@ -51,7 +68,9 @@ def build_sample() -> pd.DataFrame:
     df = load_with_extra().dropna(subset=[PALM, HEAT])
     df = df.loc[df.groupby("pidlink")["wave"].transform("nunique") == 2].copy()
     # log price fall between the respondent's IFLS4 and IFLS5 interview months
-    priced = df[["pidlink", "ifls5", "year", "month"]].merge(crop_prices(), on=["year", "month"], how="left")
+    priced = df[["pidlink", "ifls5", "year", "month"]].merge(
+        crop_prices(), on=["year", "month"], how="left"
+    )
     df["unknown_post"] = df["grows_rice"].isna().astype(float) * df["ifls5"]
     for crop in CROPS:
         pair = priced.pivot(index="pidlink", columns="ifls5", values=crop)
@@ -65,16 +84,28 @@ def build_sample() -> pd.DataFrame:
 
 
 def main():
-    d, out = build_sample(), Results("r3_2c")
+    d, out = build_sample(), Results("r3_2c", "table_rr_af_palm_rubber_crop_controls")
     for label, (group, unknown) in GROUPS.items():
         base = f"cesd_z ~ {HEAT} + {group}:ifls5:{HEAT} + {group}:{HEAT} + ifls5:{HEAT} + {group}:ifls5 + {CONTROLS}"
         if unknown:
             base += f" + {unknown}:{HEAT} + {unknown}:ifls5 + {unknown}:ifls5:{HEAT}"
-        for spec, formula in [("no_controls", base), ("crop_controls", base + " + " + " + ".join(CONTROL_COLUMNS))]:
-            model = pf.feols(formula + " | month^year + gadm_fullcode + pidlink", data=d, vcov=CLUSTER)
-            out.add_row(f"{label}|{spec}", term(model, {group, "ifls5", HEAT}), model._N)
+        for spec, formula in [
+            ("no_controls", base),
+            ("crop_controls", base + " + " + " + ".join(CONTROL_COLUMNS)),
+        ]:
+            model = pf.feols(
+                formula + " | month^year + gadm_fullcode + pidlink",
+                data=d,
+                vcov=CLUSTER,
+            )
+            out.add_row(
+                f"{label}|{spec}", term(model, {group, "ifls5", HEAT}), model._N
+            )
             kept = model._data
-        out.add(f"{label}|exposed_respondents", n=kept.loc[(kept["ifls5"] == 0) & (kept[group] == 1), "pidlink"].nunique())
+        out.add(
+            f"{label}|exposed_respondents",
+            n=kept.loc[(kept["ifls5"] == 0) & (kept[group] == 1), "pidlink"].nunique(),
+        )
     out.save()
 
 

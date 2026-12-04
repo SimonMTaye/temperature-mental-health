@@ -21,6 +21,7 @@ dependency layer. Numbering communicates dependency depth:
 - `20`-`28`: respondent, household, economic, health, commodity, mechanism, and outcome
   artifacts.
 - `30`: final downstream-facing analysis table.
+- `31`: sidecars keyed to the rows of the `30` table (referee-response variables).
 
 When adding or moving a data step, first identify what upstream artifacts it
 needs. Put it in the earliest layer whose dependencies are available, and add it
@@ -111,6 +112,11 @@ when the interface fits.
   are dropped, then singleton kecamatan and month-by-year cells are dropped
   repeatedly. `ESTIMATION_COLUMNS` must stay in sync with `CONTROLS` in
   `library/specs.py`.
+- `31_build_referee_response_variables.py`: attaches, to exactly the rows of
+  the analysis table, the extra raw-IFLS variables used by four referee-response
+  tables (physical function, grip strength, housing and assets, migration,
+  baseline crops). Written by the co-author for the R1 response; read by
+  `code/analysis/updates/tables/table_rr_a[c-f]_*.py`.
 - `_schemas.py`: Pandera schemas for generated pipeline artifacts.
 - `_ifls_wave.py`: IFLS4/IFLS5 metadata for file paths, IDs, interview dates,
   and screening columns.

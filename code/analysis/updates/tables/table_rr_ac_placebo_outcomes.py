@@ -6,24 +6,27 @@ for respondents aged 40 or older at baseline, and on the CES-D score for the sam
 respondents.
 
 The two placebo outcomes come from data/generated/31_referee_response_variables.parquet
-(built by build_extra_variables.py from the raw IFLS files):
+(built by code/data/31_build_referee_response_variables.py from the raw IFLS files):
   function9_count  number of nine daily activities done with difficulty or not at all
   grip_mean_kg     mean of four grip-strength readings
   cover_age        age on the Book 3B cover (sample: 40 or older in IFLS4)
 Both outcomes are standardized with the IFLS4 mean and standard deviation of the sample.
 
 Run from the repository root:
-uv run python referee_response/replication/r2_1_placebo_outcomes.py
+uv run python code/analysis/updates/tables/table_rr_ac_placebo_outcomes.py
 """
 
 import pandas as pd
 import pyfixest as pf
 
-from _common import CLUSTER, CONTROL_LIST, CONTROLS, HEATS, Results, load_with_extra
+from _rr_common import CLUSTER, CONTROL_LIST, CONTROLS, HEATS, Results, load_with_extra
 
 PALM = "palm_farmer_hh_ifls4"
-OUTCOMES = {"cesd": "cesd_z", "physical_limitations": "function9_count_baseline_z",
-            "grip_strength": "grip_mean_kg_baseline_z"}
+OUTCOMES = {
+    "cesd": "cesd_z",
+    "physical_limitations": "function9_count_baseline_z",
+    "grip_strength": "grip_mean_kg_baseline_z",
+}
 
 
 def both_waves(d: pd.DataFrame, ok: pd.Series) -> pd.DataFrame:
@@ -49,7 +52,15 @@ def build_sample() -> pd.DataFrame:
     baseline_age = d.loc[d["ifls5"] == 0].set_index("pidlink")["cover_age"]
     d = d.loc[d["pidlink"].map(baseline_age) >= 40]
     d = both_waves(d, d["function9_count"].notna())
-    required = ["cesd_z", PALM, "tmean_7d", "month", "year", "gadm_fullcode", "kabupaten_full_code"] + CONTROL_LIST
+    required = [
+        "cesd_z",
+        PALM,
+        "tmean_7d",
+        "month",
+        "year",
+        "gadm_fullcode",
+        "kabupaten_full_code",
+    ] + CONTROL_LIST
     d = prune(both_waves(d, d[required].notna().all(axis=1)))
     d = prune(both_waves(d, d["grip_mean_kg"].notna())).copy()
     for outcome in ["function9_count", "grip_mean_kg"]:
@@ -59,14 +70,19 @@ def build_sample() -> pd.DataFrame:
 
 
 def main():
-    d, out = build_sample(), Results("r2_1")
+    d, out = build_sample(), Results("r2_1", "table_rr_ac_placebo_outcomes")
     d["P"] = d[PALM].astype(int)
     for heat in HEATS:
         for label, outcome in OUTCOMES.items():
             model = pf.feols(
                 f"{outcome} ~ {heat} + P:ifls5:{heat} + P:{heat} + ifls5:{heat} + P:ifls5 + {CONTROLS}"
-                " | month^year + gadm_fullcode + pidlink", data=d, vcov=CLUSTER)
-            out.add_row(f"{heat}|{label}", model.tidy().loc[f"P:ifls5:{heat}"], model._N)
+                " | month^year + gadm_fullcode + pidlink",
+                data=d,
+                vcov=CLUSTER,
+            )
+            out.add_row(
+                f"{heat}|{label}", model.tidy().loc[f"P:ifls5:{heat}"], model._N
+            )
     out.add("respondents", n=d["pidlink"].nunique())
     out.add("palm_respondents", n=d.loc[d["P"] == 1, "pidlink"].nunique())
     out.save()

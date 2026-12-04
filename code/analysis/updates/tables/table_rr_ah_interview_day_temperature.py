@@ -5,17 +5,17 @@ with the interview-day mean temperature and the interview-day mean wet-bulb temp
 in place of the 7-day means.
 
 Run from the repository root:
-uv run python referee_response/replication/a13_interview_day_temperature.py
+uv run python code/analysis/updates/tables/table_rr_ah_interview_day_temperature.py
 """
 
 import pyfixest as pf
 
-from _common import CLUSTER, Results, load, term
-from table_3_baseline import SPECS, formula, sample
+from _rr_common import CLUSTER, Results, load, term
+from _rr_table_3_baseline import SPECS, formula, sample
 
 
 def main():
-    df, out = load(), Results("a13")
+    df, out = load(), Results("a13", "table_rr_ah_interview_day_temperature")
     for heat in ["tmean_c", "wetbulb_c"]:
         for label, group, post, ifls5_only, panel in SPECS:
             d = sample(df, heat, group, post, ifls5_only)
