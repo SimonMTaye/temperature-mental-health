@@ -21,24 +21,24 @@ from analysis.tables_v2.table_b_temperature_and_shock_effects import WETBULB_MEA
 
 TABLE_FILE = TABLE_OUTPUT / "table_f_job_loss_controls.tex"
 TABLE_TEMPLATE = r"""
-\begin{tabular}{@{}lcccc}
+\begin{tabular}{@{}lcc}
 \toprule
- & \multicolumn{4}{c}{CES-D z-score} \\
-\cmidrule(lr){2-5}
- & Job Loss & + Sector x Heat & + Age x Heat & + Education x Heat \\
-\cmidrule(lr){2-2} \cmidrule(lr){3-3} \cmidrule(lr){4-4} \cmidrule(lr){5-5}
- & (1) & (2) & (3) & (4) \\
+ & \multicolumn{2}{c}{CES-D z-score} \\
+\cmidrule(lr){2-3}
+ & Job Loss & + Sector x Heat \\
+\cmidrule(lr){2-2} \cmidrule(lr){3-3}
+ & (1) & (2) \\
 \midrule\addlinespace[2.5pt]
-\multicolumn{5}{l}{\text{Panel A. 7-day mean Temperature}} \\
+\multicolumn{3}{l}{\text{Panel A. 7-day mean Temperature}} \\
 \midrule
 {temperature_panel}
 \midrule\addlinespace[2.5pt]
-\multicolumn{5}{l}{\text{Panel B. 7-day mean Wet-bulb}} \\
+\multicolumn{3}{l}{\text{Panel B. 7-day mean Wet-bulb}} \\
 \midrule
 {wetbulb_panel}
 \midrule\addlinespace[2.5pt]
-Kecamatan & x & x & x & x \\
-Month-Year & x & x & x & x \\
+Kecamatan & x & x \\
+Month-Year & x & x \\
 \midrule\addlinespace[2.5pt]
 {observations_row}
 {footer_rows}
@@ -80,26 +80,6 @@ def make_table() -> None:
             ),
             df=analysis_df,
             tags=frozenset(["job-loss", "slope-robustness", "occupation-sector"]),
-            show_terms=jobloss.show_terms,
-        ),
-        RegressionSpec(
-            title="+ Age x Heat",
-            formula=(
-                f"cesd_z ~ {JOB_LOSS_MAIN} * {MAIN_TEMP_MEASURE} "
-                f"+ age:{MAIN_TEMP_MEASURE} + {CONTROLS} | {FE_NO_WAVE}"
-            ),
-            df=analysis_df,
-            tags=frozenset(["job-loss", "slope-robustness", "age-slope"]),
-            show_terms=jobloss.show_terms,
-        ),
-        RegressionSpec(
-            title="+ Education x Heat",
-            formula=(
-                f"cesd_z ~ {JOB_LOSS_MAIN} * {MAIN_TEMP_MEASURE} "
-                f"+ edu_yrs_nullable:{MAIN_TEMP_MEASURE} + {CONTROLS} | {FE_NO_WAVE}"
-            ),
-            df=analysis_df,
-            tags=frozenset(["job-loss", "slope-robustness", "education-slope"]),
             show_terms=jobloss.show_terms,
         ),
     ]
