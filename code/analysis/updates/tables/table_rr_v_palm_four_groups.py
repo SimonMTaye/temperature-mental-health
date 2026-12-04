@@ -7,7 +7,7 @@ reported number is the implied IFLS5-minus-IFLS4 change in the heat slope for on
 two agricultural groups; the two non-agricultural groups are saved as well.
 
 Run from the repository root:
-uv run python referee_response/replication/r3_2a_agricultural_households.py
+uv run python code/analysis/updates/tables/table_rr_v_palm_four_groups.py
 """
 
 import numpy as np
@@ -15,15 +15,19 @@ import pandas as pd
 import pyfixest as pf
 from scipy import stats
 
-from _common import CLUSTER, CONTROLS, Results, drop_singletons, load
+from _rr_common import CLUSTER, CONTROLS, Results, drop_singletons, load
 
 HEAT = "tmean_7d"
-GROUPS = {"other_provinces_nonagricultural": (0, 0), "other_provinces_agricultural": (1, 0),
-          "palm_provinces_nonagricultural": (0, 1), "palm_provinces_agricultural": (1, 1)}
+GROUPS = {
+    "other_provinces_nonagricultural": (0, 0),
+    "other_provinces_agricultural": (1, 0),
+    "palm_provinces_nonagricultural": (0, 1),
+    "palm_provinces_agricultural": (1, 1),
+}
 
 
 def main():
-    df, out = load(), Results("r3_2a")
+    df, out = load(), Results("r3_2a", "table_rr_v_palm_four_groups")
     baseline = df.loc[df["ifls5"] == 0].set_index("pidlink")
     df["A"] = df["pidlink"].map(baseline["farmer_hh"]).astype(float)
     df["R"] = df["pidlink"].map(baseline["palm_region"]).astype(float)
@@ -36,7 +40,9 @@ def main():
     )
     model = pf.feols(formula, data=df, vcov=CLUSTER)
     coefficients = model.coef()
-    vcov = pd.DataFrame(model._vcov, index=coefficients.index, columns=coefficients.index)
+    vcov = pd.DataFrame(
+        model._vcov, index=coefficients.index, columns=coefficients.index
+    )
     used = drop_singletons(df, ["pidlink", "gadm_fullcode", ["month", "year"]])
     assert len(used) == model._N
     clusters = used["kabupaten_full_code"].nunique()
@@ -51,7 +57,9 @@ def main():
         for name in weights.index:
             parts = set(name.split(":"))
             if {"ifls5", HEAT} <= parts:
-                weights[name] = float(all({"A": a, "R": r}[other] for other in parts - {"ifls5", HEAT}))
+                weights[name] = float(
+                    all({"A": a, "R": r}[other] for other in parts - {"ifls5", HEAT})
+                )
         group = used.loc[(used["A"] == a) & (used["R"] == r)]
         out.add(f"{label}|slope_change", *combination(weights), n=len(group))
         out.add(f"{label}|respondents", n=group["pidlink"].nunique())
@@ -60,7 +68,9 @@ def main():
         parts = set(name.split(":"))
         if {"ifls5", HEAT, "R"} <= parts:
             weights[name] = 1.0
-    out.add("agricultural_palm_minus_other|difference", *combination(weights), n=model._N)
+    out.add(
+        "agricultural_palm_minus_other|difference", *combination(weights), n=model._N
+    )
     out.save()
 
 

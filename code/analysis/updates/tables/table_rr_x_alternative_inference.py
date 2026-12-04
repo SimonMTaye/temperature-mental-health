@@ -14,15 +14,15 @@ The wild cluster bootstrap rows of the table come from
 code/analysis/updates/one-off/wild_cluster_bootstrap_table_b.R.
 
 Run from the repository root:
-uv run python referee_response/replication/a6_alternative_inference.py
+uv run python code/analysis/updates/tables/table_rr_x_alternative_inference.py
 """
 
 import numpy as np
 import pyfixest as pf
 from scipy import stats
 
-from _common import CLUSTER, Results, drop_singletons, load
-from table_3_baseline import SPECS, formula, sample
+from _rr_common import CLUSTER, Results, drop_singletons, load
+from _rr_table_3_baseline import SPECS, formula, sample
 
 HEAT = "tmean_7d"
 
@@ -38,8 +38,10 @@ def two_way_se_and_p(model, i, d):
 
 
 def main():
-    df, out = load(), Results("a6")
-    df["my"] = df["year"].astype(int).astype(str) + "_" + df["month"].astype(int).astype(str)
+    df, out = load(), Results("a6", "table_rr_x_alternative_inference")
+    df["my"] = (
+        df["year"].astype(int).astype(str) + "_" + df["month"].astype(int).astype(str)
+    )
     for label, group, post, ifls5_only, panel in SPECS:
         d = sample(df, HEAT, group, post, ifls5_only).dropna(subset=["cesd_z"])
         # cluster counts refer to the estimation sample
@@ -49,8 +51,18 @@ def main():
         names = list(one._coefnames)
         i = [k for k, name in enumerate(names) if set(name.split(":")) == parts][0]
         row = one.tidy().iloc[i]
-        out.add(f"{label}|one_way", row["Estimate"], row["Std. Error"], row["Pr(>|t|)"], one._N)
-        two = pf.feols(formula(HEAT, post, panel), data=d, vcov={"CRV1": "kabupaten_full_code + my"})
+        out.add(
+            f"{label}|one_way",
+            row["Estimate"],
+            row["Std. Error"],
+            row["Pr(>|t|)"],
+            one._N,
+        )
+        two = pf.feols(
+            formula(HEAT, post, panel),
+            data=d,
+            vcov={"CRV1": "kabupaten_full_code + my"},
+        )
         se, p = two_way_se_and_p(two, i, d)
         out.add(f"{label}|two_way", float(two.coef().iloc[i]), se, p, two._N)
         out.add(f"{label}|kabupaten_clusters", n=d["kabupaten_full_code"].nunique())
