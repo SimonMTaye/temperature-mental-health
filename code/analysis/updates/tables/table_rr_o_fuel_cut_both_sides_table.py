@@ -19,12 +19,16 @@ Dropping them checks that the fuel result is not driven by those one-sided
 kecamatans. Identification is otherwise unchanged: kecamatan and
 month-by-year fixed effects, heat effects from weekly weather deviations
 around local and calendar norms.
+
+Panels repeat the table for 7-day mean temperature and 7-day mean wet-bulb, as
+in Table B (the wet-bulb panel follows the co-author's R3.3 version).
 """
 
 from dataclasses import replace
 
 import pandas as pd
 from analysis.tables_v2.table_b_temperature_and_shock_effects import (
+    WETBULB_MEASURE,
     bottom_stats,
     coefficient_stats,
     standardize_model_terms,
@@ -56,7 +60,9 @@ TABLE_TEMPLATE = r"""
  & Full & Both Sides & Full & Both Sides & Full & Both Sides \\
  & (1) & (2) & (3) & (4) & (5) & (6) \\
 \midrule\addlinespace[2.5pt]
-{coefficient_rows}
+{temperature_panel}
+\midrule\addlinespace[2.5pt]
+{wetbulb_panel}
 \midrule\addlinespace[2.5pt]
 Kecamatan & x & x & x & x & x & x \\
 Month-Year & x & x & x & x & x & x \\
@@ -75,15 +81,18 @@ def keep_kecamatans_on_both_sides(wave5: pd.DataFrame) -> pd.DataFrame:
     return wave5.loc[share_after.between(0, 1, inclusive="neither")].copy()
 
 
-def interleaved_specs(full: pd.DataFrame, both_sides: pd.DataFrame) -> list[dict]:
+def interleaved_specs(
+    full: pd.DataFrame, both_sides: pd.DataFrame, heat: str
+) -> list[dict]:
     """One full-sample and one both-sides spec per group, adjacent."""
     specs = []
     for _, group in GROUPS:
         spec = update_formula_search_replace(
             fuel_shock_urban_vehicle, "urban_vehicle_hh_ifls4", group
         )
+        spec = update_formula_search_replace(spec, MAIN_TEMP_MEASURE, heat)
         for df in [full, both_sides]:
-            specs.append({"spec": replace(spec, df=df), "group": group})
+            specs.append({"spec": replace(spec, df=df), "group": group, "heat": heat})
     return specs
 
 
@@ -94,14 +103,14 @@ def run_models(specs: list[dict]) -> list:
             {
                 spec_data["group"]: "group",
                 "post_subsidy": "post",
-                MAIN_TEMP_MEASURE: "heat",
+                spec_data["heat"]: "heat",
             },
         )
         for spec_data in specs
     ]
 
 
-def build_table(specs: list[dict], models: list) -> str:
+def panel_rows(label: str, models: list) -> str:
     differential_coefs, differential_ses = coefficient_rows(
         "Differential Impact of Heat",
         [coefficient_stats(model, "group:post:heat") for model in models],
@@ -109,6 +118,29 @@ def build_table(specs: list[dict], models: list) -> str:
     heat_coefs, heat_ses = coefficient_rows(
         "Heat", [coefficient_stats(model, "heat") for model in models]
     )
+    return "\n".join(
+        [
+            rf"\multicolumn{{7}}{{l}}{{\text{{{label}}}}} \\",
+            r"\midrule",
+            differential_coefs,
+            differential_ses,
+            heat_coefs,
+            heat_ses,
+        ]
+    )
+
+
+def panel_stats(models: list) -> StatsGrid:
+    return [
+        [
+            regression_cell(*coefficient_stats(model, "group:post:heat"))
+            for model in models
+        ],
+        [regression_cell(*coefficient_stats(model, "heat")) for model in models],
+    ]
+
+
+def build_table(specs: list[dict], models: list, wetbulb_models: list) -> str:
     observations_row = make_row(
         "Observations", [f"{int(model.stats['N']):,}" for model in models]
     )
@@ -121,35 +153,36 @@ def build_table(specs: list[dict], models: list) -> str:
     )
     return (
         TABLE_TEMPLATE.replace(
-            "{coefficient_rows}",
-            f"{differential_coefs}\n{differential_ses}\n{heat_coefs}\n{heat_ses}",
+            "{temperature_panel}", panel_rows("7-day mean Temperature", models)
         )
+        .replace("{wetbulb_panel}", panel_rows("7-day mean Wet-bulb", wetbulb_models))
         .replace("{observations_row}", observations_row)
         .replace("{group_mean_row}", group_mean_row)
     )
 
 
-def table_stats(specs: list[dict], models: list) -> StatsGrid:
-    """Differential, Heat, Observations and Stressed Group Proportion rows."""
+def table_stats(specs: list[dict], models: list, wetbulb_models: list) -> StatsGrid:
+    """Temperature and wet-bulb panel rows, then Observations and Stressed Group Proportion."""
     return [
-        [
-            regression_cell(*coefficient_stats(model, "group:post:heat"))
-            for model in models
-        ],
-        [regression_cell(*coefficient_stats(model, "heat")) for model in models],
+        *panel_stats(models),
+        *panel_stats(wetbulb_models),
         *bottom_stats(specs, models),
     ]
 
 
 def main() -> None:
-    specs = interleaved_specs(wave5_df, keep_kecamatans_on_both_sides(wave5_df))
+    both_sides = keep_kecamatans_on_both_sides(wave5_df)
+    specs = interleaved_specs(wave5_df, both_sides, MAIN_TEMP_MEASURE)
     models = run_models(specs)
+    wetbulb_models = run_models(
+        interleaved_specs(wave5_df, both_sides, WETBULB_MEASURE)
+    )
 
     TABLE_OUTPUT.mkdir(parents=True, exist_ok=True)
     (TABLE_OUTPUT / "table_rr_o_fuel_cut_both_sides_table.tex").write_text(
-        build_table(specs, models), encoding="utf-8"
+        build_table(specs, models, wetbulb_models), encoding="utf-8"
     )
-    write_table_stats("rr_o", table_stats(specs, models))
+    write_table_stats("rr_o", table_stats(specs, models, wetbulb_models))
 
 
 if __name__ == "__main__":
