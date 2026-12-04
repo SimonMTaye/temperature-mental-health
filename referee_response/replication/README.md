@@ -15,25 +15,47 @@ From the repository root:
 
     uv run python referee_response/replication/check_replication.py
 
-It runs every script in the first table below and compares 196 numbers (estimates,
-standard errors, p-values and counts) with `expected_results.csv`, at the precision printed in the tables
-(differences up to 0.0005 are accepted). It ends with `PASS` or with a list of the
-numbers that differ.
+It builds the extra-variables file (see Data), runs every script below except the
+Figure 1 script, and compares 219 numbers
+(estimates, standard errors, p-values and counts) with `expected_results.csv`, at the
+precision printed in the tables (differences up to 0.0005 are accepted). It ends with
+`PASS` or with a list of the numbers that differ.
 
-The expected numbers were produced on 3 December 2026 with the repository's pinned
+The expected numbers were produced on 4 December 2026 with the repository's pinned
 package versions (`uv.lock`: pyfixest 0.50.1, pandas 3.0.3, numpy 2.4.6). Repeated runs
 differ slightly in the fourth decimal and beyond, because pyfixest's demeaning is
 iterative and parallel. With newer pyfixest versions the printed numbers are the same
 except for one p-value in Table R2.4 (0.723 instead of 0.724).
 
-Last full check: 3 December 2026, on Simon's data file and the pinned versions: PASS.
-
 ## Data
 
-All scripts read `data/generated/30_analysis_table_input.parquet`, the output of the
-repository's data build (`code/data/`, run with `uv run clean`), at or after commit
-1009e9e (20 November 2026). Checked against the file in the project Dropbox dated
-25 November 2026 (58,906 rows).
+Every script reads only files inside the repository's `data/` folder. Nothing is read
+from a personal or Dropbox folder.
+
+1. All scripts read `data/generated/30_analysis_table_input.parquet`, the output of the
+   repository's data build (`code/data/`, run with `uv run clean`), at or after commit
+   1009e9e (20 November 2026). Checked against the file dated 25 November 2026
+   (58,906 rows).
+2. Four response tables (R2.1, R3.1a, R3.1c, R3.2c) use variables that the data build
+   does not produce. `build_extra_variables.py` builds them from the raw IFLS files in
+   `data/raw/IFLS/extracted/` (the folder the data build reads) and writes
+   `data/generated/31_referee_response_variables.parquet`.
+
+   Sampling rule: this file has exactly the rows of the main analysis file, one per
+   respondent and wave, in the same order. The script only attaches variables to those
+   rows; it never adds, drops or selects rows, and it stops if the rows differ. The four
+   table scripts read the two files together and check the rows again.
+
+| Used by | Variables | Raw files (under `data/raw/IFLS/extracted/`) |
+|---|---|---|
+| R2.1 | physical-function count, Book 3B cover age, mean grip strength | `IFLS4/hh07/` and `IFLS5/hh14/`: `b3b_kk3.dta`, `b3b_cov.dta`; `IFLS4/hh07/bus1_3.dta`; `IFLS5/hh14/bus_us.dta` |
+| R3.1a | 19 housing, utility and asset indicators; link between IFLS4 and IFLS5 household ids | `IFLS4/hh07/` and `IFLS5/hh14/`: `b2_kr.dta`, `bk_krk.dta`, `b2_hr1.dta`; `IFLS5/hh14/htrack.dta` |
+| R3.1c | two migration indicators | `IFLS5/hh14/b3a_mg1.dta` |
+| R3.2c | crops of the IFLS4 household | `IFLS4/hh07/b2_ut1.dta` |
+
+   R3.2c also reads crop prices from `data/raw/CMO-Historical-Data-Monthly.xlsx` (World
+   Bank Pink Sheet). The check runs `build_extra_variables.py` first. If the raw files
+   are missing, the four tables are reported as SKIPPED and the others are still checked.
 
 Ethnicity and religion are categorical controls. `_common.py` stores their codes as
 strings, so the regressions use indicator sets, as in the main tables.
@@ -42,7 +64,7 @@ strings, so the regressions use indicator sets, as in the main tables.
 
 Tables in the paper's appendix:
 
-| Table | Script | Needs extra data |
+| Table | Script | Needs the extra-variables file |
 |---|---|---|
 | Table 3 (reference for the checks) | `table_3_baseline.py` | no |
 | A.5 job loss: sector × heat controls (response Table R3.4) | `a5_jobloss_sector.py` | no |
@@ -53,12 +75,12 @@ Tables in the paper's appendix:
 
 Tables and figure in the response only:
 
-| Table | Script | Needs extra data |
+| Table | Script | Needs the extra-variables file |
 |---|---|---|
 | R2.1 placebo outcomes | `r2_1_placebo_outcomes.py` | yes |
 | R2.4 equality of the three interactions | `r2_4_equality_test.py` | no |
 | R2.M1 winsorizing | `r2_m1_winsorizing.py` | no |
-| R3.1a housing, utilities and assets | `r3_1a_housing_assets.py` | yes, raw IFLS (run by hand, see below) |
+| R3.1a housing, utilities and assets | `r3_1a_housing_assets.py` | yes |
 | R3.1b panel ageing | `r3_1b_panel_ageing.py` | no |
 | R3.1c non-movers | `r3_1c_non_movers.py` | yes |
 | R3.2a agricultural households | `r3_2a_agricultural_households.py` | no |
@@ -68,7 +90,8 @@ Tables and figure in the response only:
 | Event-study figure (R2.3, R3.3b) | `figure_r2_3_event_study.py` | no |
 
 Each script writes `results/<table>.csv` with the columns `table, item, estimate, se,
-p, n`. The figure script also writes `figures/`.
+p, n`. The figure script also writes `figures/`, and the R3.1a script also writes
+`results/table_r3_1a.tex`.
 
 Tables made by scripts on `main` (not in this folder):
 
@@ -77,37 +100,6 @@ Tables made by scripts on `main` (not in this folder):
 - The wild cluster bootstrap rows of appendix A.6:
   `code/analysis/updates/one-off/wild_cluster_bootstrap_table_b.R`.
 - Response tables R2.M2, R3.3d, R3.6 and R3.9a.
-
-## R3.1a (housing, utilities and assets)
-
-This table uses household variables from the raw IFLS files and a household linkage
-file, both in the project Dropbox (`frontier_2026/`). It is not part of the one-command
-check. Run:
-
-    python referee_response/replication/r3_1a_housing_assets.py <path to frontier_2026> <output folder>
-
-It writes the estimates (`results.csv`) and the table (`table_r3_1a.tex`).
-
-## Extra data files
-
-Three tables use variables from the raw IFLS files that the repository's data build does
-not produce. Their scripts read prepared files from `extra_data/`:
-
-| File | Used by | Content |
-|---|---|---|
-| `r2_1_grip_strength_sample.parquet` | R2.1 | physical-function count and grip strength, respondents aged 40+ at baseline |
-| `r3_1c_migration_flags.parquet` | R3.1c | migration indicators by respondent |
-| `r3_2c_reported_crops_sample.parquet` | R3.2c | reported crops |
-| `r3_2c_crop_controls_sample.parquet` | R3.2c | crop and crop-price controls |
-
-These files contain IFLS microdata and are not committed (see `.gitignore`). They are in
-the project Dropbox under
-`reviewer_response_plan_2026-11-03/replication_extra_data_2026-12-03/`. Copy them into
-`extra_data/`. Without them the three scripts are reported as SKIPPED and the other
-tables are still checked.
-
-Open point: the code that builds these four files from the raw IFLS data is not in this
-repository. For a public replication package it needs to be added to the data build.
 
 ## After an intended change
 

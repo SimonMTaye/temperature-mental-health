@@ -4,32 +4,68 @@ Reviewer 3, comments 2(b) and 2(c). The individual-fixed-effects specification f
 palm proxy and for households that report growing rubber, without and with controls for
 reported crops x IFLS5 and crop price changes x IFLS5 (rice, maize, rubber, coffee).
 
-Needs extra_data/r3_2c_reported_crops_sample.parquet and
-extra_data/r3_2c_crop_controls_sample.parquet (reported crops are not in the
-repository's analysis file; see README.md).
+Reported crops come from data/generated/31_referee_response_variables.parquet (built by
+build_extra_variables.py from the raw IFLS4 farm-business module): the respondent's IFLS4
+household grows a crop if it is one of the two main crops it reports. Crop prices are the
+World Bank Pink Sheet monthly prices already used by the repository
+(data/raw/CMO-Historical-Data-Monthly.xlsx).
 
 Run from the repository root:
 uv run python referee_response/replication/r3_2c_palm_rubber.py
 """
 
+import sys
+
+import numpy as np
+import pandas as pd
 import pyfixest as pf
 
-from _common import CLUSTER, CONTROLS, Results, load_extra, term
+from _common import CLUSTER, CONTROLS, PINK_SHEET, SKIP_CODE, Results, load_with_extra, term
 
 HEAT = "tmean_7d"
-CONTROL_COLUMNS = ["unknown_post"] + [f"{kind}_{crop}_post" for crop in ["rice", "maize", "rubber", "coffee"]
-                                      for kind in ["crop", "price"]]
+PALM = "palm_farmer_hh_ifls4"
+# crop: Pink Sheet column
+CROPS = {"rice": "Rice, Thai 5%", "maize": "Maize", "rubber": "Rubber, RSS3", "coffee": "Coffee, Robusta"}
+CONTROL_COLUMNS = ["unknown_post"] + [f"{kind}_{crop}_post" for crop in CROPS for kind in ["crop", "price"]]
 # group: (indicator, indicator for households with an unknown crop report)
-GROUPS = {"palm": ("palm_farmer_hh_ifls4", None), "rubber": ("crop_rubber", "unknown_rubber")}
+GROUPS = {"palm": (PALM, None), "rubber": ("crop_rubber", "unknown_rubber")}
+
+
+def crop_prices() -> pd.DataFrame:
+    """Monthly Pink Sheet prices of the four crops, one row per year and month."""
+    if not PINK_SHEET.exists():
+        print(f"SKIPPED: {PINK_SHEET} not found.")
+        sys.exit(SKIP_CODE)
+    sheet = pd.read_excel(PINK_SHEET, sheet_name="Monthly Prices", header=None)
+    names = sheet.iloc[4].astype(str).str.strip().str.replace(r"\s+", " ", regex=True)
+    body = sheet.iloc[6:]
+    period = body[0].astype(str).str.extract(r"^(\d{4})M(\d{2})$")
+    out = pd.DataFrame({"year": pd.to_numeric(period[0]), "month": pd.to_numeric(period[1])})
+    for crop, column in CROPS.items():
+        (position,) = np.flatnonzero(names == column)
+        out[crop] = pd.to_numeric(body[position], errors="coerce")
+    return out.dropna(subset=["year"])
+
+
+def build_sample() -> pd.DataFrame:
+    df = load_with_extra().dropna(subset=[PALM, HEAT])
+    df = df.loc[df.groupby("pidlink")["wave"].transform("nunique") == 2].copy()
+    # log price fall between the respondent's IFLS4 and IFLS5 interview months
+    priced = df[["pidlink", "ifls5", "year", "month"]].merge(crop_prices(), on=["year", "month"], how="left")
+    df["unknown_post"] = df["grows_rice"].isna().astype(float) * df["ifls5"]
+    for crop in CROPS:
+        pair = priced.pivot(index="pidlink", columns="ifls5", values=crop)
+        fall = df["pidlink"].map(np.log(pair[0] / pair[1]))
+        df[f"crop_{crop}"] = df[f"grows_{crop}"].fillna(0)
+        df[f"unknown_{crop}"] = df[f"grows_{crop}"].isna().astype(float)
+        df[f"crop_{crop}_post"] = df[f"crop_{crop}"] * df["ifls5"]
+        df[f"price_{crop}_post"] = df[f"crop_{crop}_post"] * fall
+    assert df[CONTROL_COLUMNS].notna().all().all()
+    return df
 
 
 def main():
-    controls = load_extra("r3_2c_crop_controls_sample.parquet")[["pidlink", "wave"] + CONTROL_COLUMNS]
-    d = load_extra("r3_2c_reported_crops_sample.parquet").merge(
-        controls, on=["pidlink", "wave"], how="left", validate="1:1")
-    assert d[CONTROL_COLUMNS].notna().all().all()
-    d["ifls5"] = d["ifls5"].astype(int)
-    out = Results("r3_2c")
+    d, out = build_sample(), Results("r3_2c")
     for label, (group, unknown) in GROUPS.items():
         base = f"cesd_z ~ {HEAT} + {group}:ifls5:{HEAT} + {group}:{HEAT} + ifls5:{HEAT} + {group}:ifls5 + {CONTROLS}"
         if unknown:
@@ -37,7 +73,8 @@ def main():
         for spec, formula in [("no_controls", base), ("crop_controls", base + " + " + " + ".join(CONTROL_COLUMNS))]:
             model = pf.feols(formula + " | month^year + gadm_fullcode + pidlink", data=d, vcov=CLUSTER)
             out.add_row(f"{label}|{spec}", term(model, {group, "ifls5", HEAT}), model._N)
-        out.add(f"{label}|exposed_respondents", n=d.loc[(d["ifls5"] == 0) & (d[group] == 1), "pidlink"].nunique())
+            kept = model._data
+        out.add(f"{label}|exposed_respondents", n=kept.loc[(kept["ifls5"] == 0) & (kept[group] == 1), "pidlink"].nunique())
     out.save()
 
 

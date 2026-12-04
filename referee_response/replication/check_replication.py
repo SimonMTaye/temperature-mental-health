@@ -8,8 +8,10 @@ What it does
 2. Compares every estimate, standard error, p-value and count with
    expected_results.csv (the numbers behind the tables in the paper and the reply).
 
-Exit code 0 means every number matched. A script that needs a file from extra_data/
-that is not there is reported as SKIPPED and does not count as a failure.
+Exit code 0 means every number matched. Four scripts (R2.1, R3.1a, R3.1c, R3.2c) need
+data/generated/31_referee_response_variables.parquet, which build_extra_variables.py
+(first in SCRIPTS) builds from the raw IFLS files in data/raw/IFLS/extracted. If the raw
+files are not there, these scripts are reported as SKIPPED and do not count as a failure.
 
 To record new expected values after an intended change:
     uv run python referee_response/replication/check_replication.py --update
@@ -24,6 +26,7 @@ import pandas as pd
 from _common import HERE, RESULTS, SKIP_CODE
 
 SCRIPTS = [
+    "build_extra_variables.py",
     "table_3_baseline.py",
     "a5_jobloss_sector.py",
     "a6_alternative_inference.py",
@@ -32,6 +35,7 @@ SCRIPTS = [
     "r2_1_placebo_outcomes.py",
     "r2_4_equality_test.py",
     "r2_m1_winsorizing.py",
+    "r3_1a_housing_assets.py",
     "r3_1b_panel_ageing.py",
     "r3_1c_non_movers.py",
     "r3_2a_agricultural_households.py",
@@ -56,7 +60,7 @@ def run_scripts():
         if done.returncode == 0:
             status[script] = "ran"
         elif done.returncode == SKIP_CODE:
-            status[script] = "SKIPPED (extra data file missing)"
+            status[script] = "SKIPPED (raw IFLS files or the extra-variables file missing)"
         else:
             status[script] = "ERROR"
             print(f"\n--- {script} failed ---\n{done.stdout[-1500:]}\n{done.stderr[-3000:]}")
