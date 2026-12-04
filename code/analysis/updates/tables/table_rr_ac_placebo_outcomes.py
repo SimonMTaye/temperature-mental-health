@@ -14,12 +14,30 @@ Both outcomes are standardized with the IFLS4 mean and standard deviation of the
 
 Run from the repository root:
 uv run python code/analysis/updates/tables/table_rr_ac_placebo_outcomes.py
+
+Writes output/tables/table_rr_ac_placebo_outcomes.tex (cell values in
+output/stats/table_rr_ac/).
 """
 
 import pandas as pd
 import pyfixest as pf
 
-from _rr_common import CLUSTER, CONTROL_LIST, CONTROLS, HEATS, Results, load_with_extra
+from library.config import TABLE_OUTPUT
+from library.table_builder import make_row
+from library.table_stats import bottom_row, regression_cell, write_table_stats
+
+from _rr_common import (
+    CLUSTER,
+    CONTROL_LIST,
+    CONTROLS,
+    HEATS,
+    PANEL_TITLES,
+    Results,
+    counts,
+    load_with_extra,
+    panel_rows,
+    regression_stats,
+)
 
 PALM = "palm_farmer_hh_ifls4"
 OUTCOMES = {
@@ -27,6 +45,32 @@ OUTCOMES = {
     "physical_limitations": "function9_count_baseline_z",
     "grip_strength": "grip_mean_kg_baseline_z",
 }
+FOOTER = {
+    "Respondents": "respondents",
+    "Palm-proxy respondents": "palm_respondents",
+    "District clusters": "district_clusters",
+}
+
+TABLE_FILE = TABLE_OUTPUT / "table_rr_ac_placebo_outcomes.tex"
+TABLE_TEMPLATE = r"""
+\begin{tabular}{@{}lccc}
+\toprule
+ & \shortstack{CES-D\\z-score} & \shortstack{Physical\\Limitations} & \shortstack{Grip\\Strength} \\
+\cmidrule(lr){2-2} \cmidrule(lr){3-3} \cmidrule(lr){4-4}
+ & (1) & (2) & (3) \\
+\midrule\addlinespace[2.5pt]
+{temperature_panel}
+\midrule\addlinespace[2.5pt]
+{wetbulb_panel}
+\midrule\addlinespace[2.5pt]
+Kecamatan & x & x & x \\
+Month-Year & x & x & x \\
+Individual & x & x & x \\
+\midrule\addlinespace[2.5pt]
+{footer_rows}
+\bottomrule
+\end{tabular}
+"""
 
 
 def both_waves(d: pd.DataFrame, ok: pd.Series) -> pd.DataFrame:
@@ -69,8 +113,8 @@ def build_sample() -> pd.DataFrame:
     return d
 
 
-def main():
-    d, out = build_sample(), Results("r2_1", "table_rr_ac_placebo_outcomes")
+def estimate() -> pd.DataFrame:
+    d, out = build_sample(), Results("r2_1")
     d["P"] = d[PALM].astype(int)
     for heat in HEATS:
         for label, outcome in OUTCOMES.items():
@@ -85,7 +129,60 @@ def main():
             )
     out.add("respondents", n=d["pidlink"].nunique())
     out.add("palm_respondents", n=d.loc[d["P"] == 1, "pidlink"].nunique())
-    out.save()
+    out.add("district_clusters", n=d["kabupaten_full_code"].nunique())
+    return out.frame()
+
+
+def main() -> None:
+    results = estimate()
+    TABLE_FILE.write_text(build_table(results), encoding="utf-8")
+    write_table_stats("rr_ac", table_stats(results))
+
+
+def coefficient_items(heat: str) -> list[str]:
+    return [f"{heat}|{label}" for label in OUTCOMES]
+
+
+def footer(results: pd.DataFrame) -> dict[str, list[int]]:
+    n_columns = len(OUTCOMES)
+    return {
+        "Observations": counts(results, coefficient_items(HEATS[0])),
+        **{
+            label: counts(results, [item]) * n_columns for label, item in FOOTER.items()
+        },
+    }
+
+
+def build_table(results: pd.DataFrame) -> str:
+    def panel(heat: str) -> str:
+        return panel_rows(
+            PANEL_TITLES[heat],
+            len(OUTCOMES),
+            r"Palm Proxy $\times$ IFLS5 $\times$ Heat",
+            regression_stats(results, coefficient_items(heat)),
+        )
+
+    footer_rows = "\n".join(
+        make_row(label, values) for label, values in footer(results).items()
+    )
+    return (
+        TABLE_TEMPLATE.replace("{temperature_panel}", panel("tmean_7d"))
+        .replace("{wetbulb_panel}", panel("wetbulb_7d"))
+        .replace("{footer_rows}", footer_rows)
+    )
+
+
+def table_stats(results: pd.DataFrame) -> list:
+    coefficient_cells = [
+        [
+            regression_cell(*cell)
+            for cell in regression_stats(results, coefficient_items(heat))
+        ]
+        for heat in HEATS
+    ]
+    return coefficient_cells + [
+        bottom_row(values) for values in footer(results).values()
+    ]
 
 
 if __name__ == "__main__":

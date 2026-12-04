@@ -1,16 +1,11 @@
-"""Table 3 of the paper: the seven heat x stressor interactions (reference numbers).
+"""Table 3 of the paper: the seven heat x stressor specifications.
 
-Not a reply table. Its SPECS, sample() and formula() are reused by
-table_rr_ah_interview_day_temperature.py; run on its own it reproduces the paper's
-main table as a check on the data file.
-
-Run from the repository root:
-uv run python code/analysis/updates/tables/_rr_table_3_baseline.py
+Not a reply table. SPECS, sample() and formula() are shared by
+table_rr_ah_interview_day_temperature.py and table_rr_x_alternative_inference.py.
 """
 
-import pyfixest as pf
 
-from _rr_common import CLUSTER, CONTROLS, HEATS, Results, load, term
+from _rr_common import CONTROLS
 
 # (label, stressor group, post variable, IFLS5 only, individual fixed effects)
 SPECS = [
@@ -56,18 +51,3 @@ def formula(heat, post, panel):
     if post:
         return f"cesd_z ~ G*P*{heat} + {CONTROLS} | month^year + gadm_fullcode"
     return f"cesd_z ~ G*{heat} + {CONTROLS} | month^year + gadm_fullcode"
-
-
-def main():
-    df, out = load(), Results("table_3", "_rr_table_3_baseline")
-    for heat in HEATS:
-        for label, group, post, ifls5_only, panel in SPECS:
-            d = sample(df, heat, group, post, ifls5_only)
-            model = pf.feols(formula(heat, post, panel), data=d, vcov=CLUSTER)
-            parts = {"G", heat} | ({"P"} if post else set())
-            out.add_row(f"{heat}|{label}", term(model, parts), model._N)
-    out.save()
-
-
-if __name__ == "__main__":
-    main()

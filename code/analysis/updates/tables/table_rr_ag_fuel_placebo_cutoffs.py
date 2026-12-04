@@ -7,12 +7,27 @@ Reviewer 3, comment 3(a). Table 3, column 4, with the post indicator defined by
 
 Run from the repository root:
 uv run python code/analysis/updates/tables/table_rr_ag_fuel_placebo_cutoffs.py
+
+Writes output/tables/table_rr_ag_fuel_placebo_cutoffs.tex (cell values in
+output/stats/table_rr_ag/; one row per cutoff date).
 """
 
 import pandas as pd
 import pyfixest as pf
+from library.config import TABLE_OUTPUT
+from library.table_builder import make_row, stars
+from library.table_stats import bottom_cell, regression_cell, write_table_stats
 
-from _rr_common import CLUSTER, CONTROLS, CONTROL_LIST, HEATS, Results, load, term
+from _rr_common import (
+    CLUSTER,
+    CONTROLS,
+    CONTROL_LIST,
+    HEATS,
+    Results,
+    load,
+    regression_stats,
+    term,
+)
 
 GROUP = "urban_vehicle_hh_ifls4"
 ACTUAL_CUT = pd.Timestamp("2014-11-18")
@@ -30,6 +45,34 @@ PANELS = {
         ["2007-11-18", "2007-12-01", "2007-12-18", "2008-01-18", "2008-02-18"],
     ),
 }
+PANEL_TITLES = {
+    "A_actual": "Panel A. Actual Cutoff, IFLS5",
+    "B_ifls5_pre_period": "Panel B. Placebo Cutoffs inside the IFLS5 Pre-cut Period",
+    "C_ifls4": "Panel C. Placebo Cutoffs in IFLS4 (2007-08)",
+}
+
+TABLE_FILE = TABLE_OUTPUT / "table_rr_ag_fuel_placebo_cutoffs.tex"
+TABLE_TEMPLATE = r"""
+\begin{tabular}{@{}lccc}
+\toprule
+ & \multicolumn{2}{c}{Urban Vehicle $\times$ After Cutoff $\times$ Heat} & \\
+\cmidrule(lr){2-3}
+ & \shortstack{7-day mean\\Temperature} & \shortstack{7-day mean\\Wet-bulb} & Observations \\
+\cmidrule(lr){2-2} \cmidrule(lr){3-3} \cmidrule(lr){4-4}
+Cutoff Date & (1) & (2) & (3) \\
+{panels}
+\midrule\addlinespace[2.5pt]
+Kecamatan & x & x & \\
+Month-Year & x & x & \\
+\bottomrule
+\end{tabular}
+"""
+
+
+def main() -> None:
+    results = estimate()
+    TABLE_FILE.write_text(build_table(results), encoding="utf-8")
+    write_table_stats("rr_ag", table_stats(results))
 
 
 def sample(data, wave, pre_cut_only):
@@ -59,8 +102,8 @@ def sample(data, wave, pre_cut_only):
     return df
 
 
-def main():
-    data, out = load(), Results("r3_3b", "table_rr_ag_fuel_placebo_cutoffs")
+def estimate() -> pd.DataFrame:
+    data, out = load(), Results("r3_3b")
     for panel, (wave, pre_cut_only, cutoffs) in PANELS.items():
         df = sample(data, wave, pre_cut_only)
         for cutoff in cutoffs:
@@ -76,7 +119,46 @@ def main():
                     term(model, {"V", "post", heat}),
                     model._N,
                 )
-    out.save()
+    return out.frame()
+
+
+def cutoff_items(panel: str, cutoff: str) -> list[str]:
+    return [f"{panel}|{cutoff}|{heat}" for heat in HEATS]
+
+
+def build_table(results: pd.DataFrame) -> str:
+    lines = []
+    for panel, (_, _, cutoffs) in PANELS.items():
+        lines += [
+            r"\midrule\addlinespace[2.5pt]",
+            rf"\multicolumn{{4}}{{l}}{{\text{{{PANEL_TITLES[panel]}}}}} \\",
+            r"\midrule",
+        ]
+        for cutoff in cutoffs:
+            items = cutoff_items(panel, cutoff)
+            stats = regression_stats(results, items)
+            date = pd.Timestamp(cutoff)
+            lines += [
+                make_row(
+                    f"{date.day} {date:%b %Y}",
+                    [f"{b:.3f}{stars(p)}" for b, _, p in stats]
+                    + [f"{int(results.loc[items[0], 'n']):,}"],
+                ),
+                make_row("", [f"({se:.3f})" for _, se, _ in stats] + [""]),
+            ]
+    return TABLE_TEMPLATE.replace("{panels}", "\n".join(lines))
+
+
+def table_stats(results: pd.DataFrame) -> list:
+    rows = []
+    for panel, (_, _, cutoffs) in PANELS.items():
+        for cutoff in cutoffs:
+            items = cutoff_items(panel, cutoff)
+            rows.append(
+                [regression_cell(*cell) for cell in regression_stats(results, items)]
+                + [bottom_cell(int(results.loc[items[0], "n"]))]
+            )
+    return rows
 
 
 if __name__ == "__main__":

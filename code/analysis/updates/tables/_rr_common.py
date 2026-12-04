@@ -1,10 +1,10 @@
 """Shared helpers for the referee-response replication scripts.
 
-Used by the co-author's table_rr_a[c-h]_*.py scripts in this folder. Each reads the
+Used by the co-author's scripts in this folder (table_rr_v, _x, _y, _aa and _ac to _ah). Each reads the
 repository's analysis file (data/generated/30_analysis_table_input.parquet), estimates one
-reply table and writes its numbers to output/tables/<script name>.csv in one common
-layout (table, item, estimate, se, p, n). Four tables need variables that are not in that
-file. code/data/31_build_referee_response_variables.py (the last data-pipeline step)
+reply table, collects its numbers in one common layout (item -> estimate, se, p, n) and
+writes the table to output/tables/<script name>.tex. Four tables need variables that are
+not in that file. code/data/31_build_referee_response_variables.py (the last data-pipeline step)
 builds them from the raw IFLS files in data/raw/IFLS/extracted and writes
 data/generated/31_referee_response_variables.parquet, which has exactly the rows of the
 analysis file.
@@ -21,13 +21,12 @@ import sys
 import numpy as np
 import pandas as pd
 from data.config import GENERATED_DATA, RAW_IFLS_EXTRACTED, RAW_ROOT
-from library.config import TABLE_OUTPUT
+from library.table_builder import coefficient_rows
 
 INPUT = GENERATED_DATA / "30_analysis_table_input.parquet"
 EXTRA = GENERATED_DATA / "31_referee_response_variables.parquet"
 RAW = RAW_IFLS_EXTRACTED
 PINK_SHEET = RAW_ROOT / "CMO-Historical-Data-Monthly.xlsx"
-RESULTS = TABLE_OUTPUT
 
 CONTROL_LIST = [
     "age",
@@ -121,14 +120,14 @@ def drop_singletons(df: pd.DataFrame, cells: list) -> pd.DataFrame:
 
 
 class Results:
-    """Collects the numbers of one table and writes output/tables/<filename>.csv.
+    """Collects the numbers of one table, one row per item: estimate, se, p, n.
 
-    `table` is the co-author's table key (r2_1, r3_1a, ...), kept in the csv's `table`
-    column so the numbers line up with their expected_results.csv.
+    `table` is the co-author's table key (r2_1, r3_1a, ...); with the item names it lines
+    the numbers up with their expected_results.csv.
     """
 
-    def __init__(self, table: str, filename: str):
-        self.table, self.filename, self.rows = table, filename, []
+    def __init__(self, table: str):
+        self.table, self.rows = table, []
 
     def add(self, item: str, estimate=np.nan, se=np.nan, p=np.nan, n=np.nan) -> None:
         self.rows.append(
@@ -138,13 +137,40 @@ class Results:
     def add_row(self, item: str, row: pd.Series, n=np.nan) -> None:
         self.add(item, row["Estimate"], row["Std. Error"], row["Pr(>|t|)"], n)
 
-    def save(self) -> pd.DataFrame:
-        RESULTS.mkdir(parents=True, exist_ok=True)
+    def frame(self) -> pd.DataFrame:
+        """The collected numbers, indexed by item; also printed for a quick read."""
         out = pd.DataFrame(self.rows)
-        out.to_csv(RESULTS / f"{self.filename}.csv", index=False)
         show = out.copy()
         for column in ["estimate", "se", "p"]:
             show[column] = show[column].map(lambda v: "" if pd.isna(v) else f"{v:.3f}")
         show["n"] = show["n"].map(lambda v: "" if pd.isna(v) else f"{int(v):,}")
         print(show.to_string(index=False))
-        return out
+        return out.set_index("item")
+
+
+def regression_stats(results: pd.DataFrame, items: list[str]) -> list[tuple]:
+    """(estimate, se, p) of each item, the input of coefficient_rows()."""
+    return [tuple(results.loc[item, ["estimate", "se", "p"]]) for item in items]
+
+
+def counts(results: pd.DataFrame, items: list[str]) -> list[int]:
+    return [int(results.loc[item, "n"]) for item in items]
+
+
+PANEL_TITLES = {
+    "tmean_7d": "7-day mean Temperature",
+    "wetbulb_7d": "7-day mean Wet-bulb",
+}
+
+
+def panel_rows(title: str, n_columns: int, label: str, stats: list[tuple]) -> str:
+    """A titled panel with one coefficient row and its standard errors."""
+    coefficients, standard_errors = coefficient_rows(label, stats)
+    return "\n".join(
+        [
+            rf"\multicolumn{{{n_columns + 1}}}{{l}}{{\text{{{title}}}}} \\",
+            r"\midrule",
+            coefficients,
+            standard_errors,
+        ]
+    )

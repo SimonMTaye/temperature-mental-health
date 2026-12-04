@@ -4,10 +4,9 @@ Run from the repo root:
 
     uv run python code/analysis/updates/tables/table_rr_u_palm_identification_controls.py
 
-Responds to Reviewer 3, comment 1. Writes one table per palm exposure measure:
-output/tables/table_rr_u_palm_identification_proxy.tex (Table B column 2, palm
-proxy) and output/tables/table_rr_u2_palm_identification_price_gap.tex (same
-individual-FE specification with palm_price_gap_z as the exposure).
+Responds to Reviewer 3, comment 1 (paper Table A.9). Writes
+output/tables/table_rr_u_palm_identification_price_gap.tex: the individual-FE
+palm specification (Table B column 2) with palm_price_gap_z as the exposure.
 
 Columns:
     (1) Baseline   the individual-FE palm specification, unchanged.
@@ -82,7 +81,7 @@ def panel_df():
         + "_"
         + df["month"].astype("Int64").astype("string")
     )
-    # The price-gap sample is a superset; keep the palm-proxy panel sample for both tables.
+    # The price-gap sample is a superset; keep the palm-proxy panel sample.
     return df.dropna(subset=[PALM_PROXY, BASELINE_PROVINCE])
 
 
@@ -134,11 +133,9 @@ def build_table(group: str) -> str:
 
 def main() -> None:
     TABLE_OUTPUT.mkdir(parents=True, exist_ok=True)
-    for filename, group in [
-        ("table_rr_u_palm_identification_proxy.tex", PALM_PROXY),
-        ("table_rr_u2_palm_identification_price_gap.tex", PALM_PRICE_GAP),
-    ]:
-        (TABLE_OUTPUT / filename).write_text(build_table(group), encoding="utf-8")
+    (TABLE_OUTPUT / "table_rr_u_palm_identification_price_gap.tex").write_text(
+        build_table(PALM_PRICE_GAP), encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":

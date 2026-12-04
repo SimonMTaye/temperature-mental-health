@@ -10,17 +10,21 @@ The indicators and the link between the IFLS4 and IFLS5 household ids come from
 data/generated/31_referee_response_variables.parquet (built by
 code/data/31_build_referee_response_variables.py from the raw IFLS household files).
 
-Writes output/tables/table_rr_ad_housing_assets.csv and .tex.
-
 Run from the repository root:
 uv run python code/analysis/updates/tables/table_rr_ad_housing_assets.py
+
+Writes output/tables/table_rr_ad_housing_assets.tex (cell values in
+output/stats/table_rr_ad/).
 """
 
 import numpy as np
 import pandas as pd
+from library.config import TABLE_OUTPUT
+from library.table_builder import make_row, stars
+from library.table_stats import bottom_row, regression_cell, write_table_stats
 from scipy import stats
 
-from _rr_common import RESULTS, Results, load_with_extra
+from _rr_common import Results, load_with_extra
 
 # (panel, variable, label, scale: 100 = share shown in percent, 1 = mean)
 ROWS = [
@@ -45,6 +49,28 @@ ROWS = [
     ("C", "jewellery", "Jewellery", 100),
 ]
 PANELS = {"A": "Panel A. Dwelling", "B": "Panel B. Utilities", "C": "Panel C. Assets"}
+WAVE_COLUMNS = ["palm_4", "palm_5", "palm_change", "other_4", "other_5", "other_change"]
+
+TABLE_FILE = TABLE_OUTPUT / "table_rr_ad_housing_assets.tex"
+TABLE_TEMPLATE = r"""
+\begin{tabular}{@{}lccccccc}
+\toprule
+ & \multicolumn{3}{c}{Palm-proxy Households} & \multicolumn{3}{c}{Other Farming Households} & \shortstack{Difference\\in Changes} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-8}
+ & IFLS4 & IFLS5 & Change & IFLS4 & IFLS5 & Change & \\
+ & (1) & (2) & (3) & (4) & (5) & (6) & (7) \\
+{panels}
+\midrule\addlinespace[2.5pt]
+Households & \multicolumn{3}{c}{{palm_households}} & \multicolumn{3}{c}{{other_households}} & \\
+\bottomrule
+\end{tabular}
+"""
+
+
+def main() -> None:
+    indicators, results = estimate()
+    TABLE_FILE.write_text(build_table(indicators, results), encoding="utf-8")
+    write_table_stats("rr_ad", table_stats(indicators, results))
 
 
 def build_sample() -> pd.DataFrame:
@@ -117,65 +143,13 @@ def difference_in_changes(d: pd.DataFrame, variable: str) -> dict:
     )
 
 
-def write_tex(rows: list, n_palm: int, n_other: int) -> None:
-    def stars(p):
-        return "***" if p < 0.01 else "**" if p < 0.05 else "*" if p < 0.10 else ""
-
-    def fmt(x, digits):
-        return ("$-$" if round(x, digits) < 0 else "") + f"{abs(x):.{digits}f}"
-
-    lines = [
-        r"\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccccc@{}}",
-        r"\toprule",
-        r" & \multicolumn{3}{c}{Palm-proxy households} & \multicolumn{3}{c}{Other farming households} & Difference \\",
-        r"\cmidrule(lr){2-4}\cmidrule(lr){5-7}",
-        r" & IFLS4 & IFLS5 & Change & IFLS4 & IFLS5 & Change & in changes \\",
-        r" & (1) & (2) & (3) & (4) & (5) & (6) & (7) \\",
-        r"\midrule",
-    ]
-    for panel, title in PANELS.items():
-        lines += [
-            rf"\multicolumn{{8}}{{l}}{{\textit{{{title}}}}} \\",
-            r"\addlinespace[2pt]",
-        ]
-        for (row_panel, variable, label, scale), r in rows:
-            if row_panel != panel:
-                continue
-            digits = 2 if variable == "rooms" else 1
-            cells = [
-                fmt(scale * r[k], digits)
-                for k in [
-                    "palm_4",
-                    "palm_5",
-                    "palm_change",
-                    "other_4",
-                    "other_5",
-                    "other_change",
-                ]
-            ]
-            label += r"$^{\dagger}$" if scale == 1 else ""
-            lines.append(
-                f"{label} & "
-                + " & ".join(cells)
-                + f" & {fmt(scale * r['diff'], digits)}{stars(r['p'])} \\\\"
-            )
-            lines.append(f" & & & & & & & ({scale * r['se']:.{digits}f}) \\\\")
-        lines.append(r"\addlinespace[4pt]")
-    lines += [
-        r"\midrule",
-        rf"Households & \multicolumn{{3}}{{c}}{{{n_palm:,}}} & \multicolumn{{3}}{{c}}{{{n_other:,}}} & \\",
-        r"\bottomrule",
-        r"\end{tabular*}",
-    ]
-    (RESULTS / "table_rr_ad_housing_assets.tex").write_text("\n".join(lines) + "\n")
-
-
-def main():
-    s, out, rows = build_sample(), Results("r3_1a", "table_rr_ad_housing_assets"), []
+def estimate() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Per-indicator means and differences (one row per indicator), and the results."""
+    s, out, indicators = build_sample(), Results("r3_1a"), {}
     for row in ROWS:
         _, variable, _, scale = row
         r = difference_in_changes(s, variable)
-        rows.append((row, r))
+        indicators[variable] = r
         out.add(
             variable,
             scale * r["diff"],
@@ -186,10 +160,61 @@ def main():
     n_palm, n_other = int((s["palm"] == 1).sum()), int((s["palm"] == 0).sum())
     out.add("palm_households", n=n_palm)
     out.add("other_households", n=n_other)
-    out.add("min_palm_households_in_a_row", n=min(r["n_palm"] for _, r in rows))
-    out.add("min_other_households_in_a_row", n=min(r["n_other"] for _, r in rows))
-    out.save()
-    write_tex(rows, n_palm, n_other)
+    out.add(
+        "min_palm_households_in_a_row", n=min(r["n_palm"] for r in indicators.values())
+    )
+    out.add(
+        "min_other_households_in_a_row",
+        n=min(r["n_other"] for r in indicators.values()),
+    )
+    return pd.DataFrame(indicators).T, out.frame()
+
+
+def indicator_rows(
+    indicators: pd.DataFrame, variable: str, label: str, scale: int
+) -> list[str]:
+    """Wave means and changes, then the difference in changes with its standard error."""
+    r = indicators.loc[variable]
+    digits = 2 if variable == "rooms" else 1
+    label += r"$^{\dagger}$" if scale == 1 else ""
+    cells = [f"{scale * r[column]:.{digits}f}" for column in WAVE_COLUMNS]
+    difference = f"{scale * r['diff']:.{digits}f}{stars(r['p'])}"
+    return [
+        make_row(label, cells + [difference]),
+        make_row("", [""] * len(WAVE_COLUMNS) + [f"({scale * r['se']:.{digits}f})"]),
+    ]
+
+
+def build_table(indicators: pd.DataFrame, results: pd.DataFrame) -> str:
+    lines = []
+    for panel, title in PANELS.items():
+        lines += [
+            r"\midrule\addlinespace[2.5pt]",
+            rf"\multicolumn{{8}}{{l}}{{\text{{{title}}}}} \\",
+            r"\midrule",
+        ]
+        for row_panel, variable, label, scale in ROWS:
+            if row_panel == panel:
+                lines += indicator_rows(indicators, variable, label, scale)
+    return (
+        TABLE_TEMPLATE.replace("{panels}", "\n".join(lines))
+        .replace("{palm_households}", f"{int(results.loc['palm_households', 'n']):,}")
+        .replace("{other_households}", f"{int(results.loc['other_households', 'n']):,}")
+    )
+
+
+def table_stats(indicators: pd.DataFrame, results: pd.DataFrame) -> list:
+    rows = []
+    for _, variable, _, scale in ROWS:
+        r = indicators.loc[variable]
+        rows.append(
+            [{"mean": scale * r[column]} for column in WAVE_COLUMNS]
+            + [regression_cell(scale * r["diff"], scale * r["se"], r["p"])]
+        )
+    households = [
+        int(results.loc[item, "n"]) for item in ["palm_households", "other_households"]
+    ]
+    return rows + [bottom_row(households)]
 
 
 if __name__ == "__main__":

@@ -12,6 +12,9 @@ World Bank Pink Sheet monthly prices already used by the repository
 
 Run from the repository root:
 uv run python code/analysis/updates/tables/table_rr_af_palm_rubber_crop_controls.py
+
+Writes output/tables/table_rr_af_palm_rubber_crop_controls.tex (cell values in
+output/stats/table_rr_af/).
 """
 
 import sys
@@ -19,6 +22,9 @@ import sys
 import numpy as np
 import pandas as pd
 import pyfixest as pf
+from library.config import TABLE_OUTPUT
+from library.table_builder import coefficient_rows, make_row
+from library.table_stats import bottom_row, regression_cell, write_table_stats
 
 from _rr_common import (
     CLUSTER,
@@ -26,7 +32,9 @@ from _rr_common import (
     PINK_SHEET,
     SKIP_CODE,
     Results,
+    counts,
     load_with_extra,
+    regression_stats,
     term,
 )
 
@@ -44,6 +52,43 @@ CONTROL_COLUMNS = ["unknown_post"] + [
 ]
 # group: (indicator, indicator for households with an unknown crop report)
 GROUPS = {"palm": (PALM, None), "rubber": ("crop_rubber", "unknown_rubber")}
+SPECS = ["no_controls", "crop_controls"]
+COLUMNS = [f"{group}|{spec}" for group in GROUPS for spec in SPECS]
+FOOTER = {
+    "Respondents": "respondents",
+    "District clusters": "district_clusters",
+    "Exposed respondents": "exposed_respondents",
+    "Exposed households": "exposed_households",
+}
+
+TABLE_FILE = TABLE_OUTPUT / "table_rr_af_palm_rubber_crop_controls.tex"
+TABLE_TEMPLATE = r"""
+\begin{tabular}{@{}lcccc}
+\toprule
+ & \multicolumn{4}{c}{CES-D z-score} \\
+\cmidrule(lr){2-5}
+ & \multicolumn{2}{c}{Palm Proxy} & \multicolumn{2}{c}{Rubber} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+ & (1) & (2) & (3) & (4) \\
+\midrule\addlinespace[2.5pt]
+{coefficient_rows}
+\midrule\addlinespace[2.5pt]
+Reported Crop $\times$ IFLS5 & - & x & - & x \\
+Crop Price Change $\times$ IFLS5 & - & x & - & x \\
+Kecamatan & x & x & x & x \\
+Month-Year & x & x & x & x \\
+Individual & x & x & x & x \\
+\midrule\addlinespace[2.5pt]
+{footer_rows}
+\bottomrule
+\end{tabular}
+"""
+
+
+def main() -> None:
+    results = estimate()
+    TABLE_FILE.write_text(build_table(results), encoding="utf-8")
+    write_table_stats("rr_af", table_stats(results))
 
 
 def crop_prices() -> pd.DataFrame:
@@ -83,8 +128,8 @@ def build_sample() -> pd.DataFrame:
     return df
 
 
-def main():
-    d, out = build_sample(), Results("r3_2c", "table_rr_af_palm_rubber_crop_controls")
+def estimate() -> pd.DataFrame:
+    d, out = build_sample(), Results("r3_2c")
     for label, (group, unknown) in GROUPS.items():
         base = f"cesd_z ~ {HEAT} + {group}:ifls5:{HEAT} + {group}:{HEAT} + ifls5:{HEAT} + {group}:ifls5 + {CONTROLS}"
         if unknown:
@@ -102,11 +147,50 @@ def main():
                 f"{label}|{spec}", term(model, {group, "ifls5", HEAT}), model._N
             )
             kept = model._data
-        out.add(
-            f"{label}|exposed_respondents",
-            n=kept.loc[(kept["ifls5"] == 0) & (kept[group] == 1), "pidlink"].nunique(),
-        )
-    out.save()
+            out.add(f"{label}|{spec}|respondents", n=kept["pidlink"].nunique())
+            out.add(
+                f"{label}|{spec}|district_clusters",
+                n=kept["kabupaten_full_code"].nunique(),
+            )
+        exposed = kept.loc[(kept["ifls5"] == 0) & (kept[group] == 1)]
+        out.add(f"{label}|exposed_respondents", n=exposed["pidlink"].nunique())
+        out.add(f"{label}|exposed_households", n=exposed["hhid"].nunique())
+    return out.frame()
+
+
+def footer(results: pd.DataFrame) -> dict[str, list[int]]:
+    rows = {"Observations": counts(results, COLUMNS)}
+    for label, item in FOOTER.items():
+        if item.startswith("exposed"):
+            rows[label] = [
+                count
+                for group in GROUPS
+                for count in counts(results, [f"{group}|{item}"]) * len(SPECS)
+            ]
+        else:
+            rows[label] = counts(results, [f"{column}|{item}" for column in COLUMNS])
+    return rows
+
+
+def build_table(results: pd.DataFrame) -> str:
+    coefficients, standard_errors = coefficient_rows(
+        r"Group $\times$ IFLS5 $\times$ Heat", regression_stats(results, COLUMNS)
+    )
+    footer_rows = "\n".join(
+        make_row(label, values) for label, values in footer(results).items()
+    )
+    return TABLE_TEMPLATE.replace(
+        "{coefficient_rows}", f"{coefficients}\n{standard_errors}"
+    ).replace("{footer_rows}", footer_rows)
+
+
+def table_stats(results: pd.DataFrame) -> list:
+    coefficient_cells = [
+        regression_cell(*cell) for cell in regression_stats(results, COLUMNS)
+    ]
+    return [coefficient_cells] + [
+        bottom_row(values) for values in footer(results).values()
+    ]
 
 
 if __name__ == "__main__":
