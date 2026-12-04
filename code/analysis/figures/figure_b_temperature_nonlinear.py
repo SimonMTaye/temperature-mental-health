@@ -38,13 +38,11 @@ QUINTILE_PNG_OUTPUT = FIGURE_OUTPUT / "figure_b_temperature_nonlinear_quintile.p
 DECILE_PDF_OUTPUT = FIGURE_OUTPUT / "figure_b_temperature_nonlinear_decile.pdf"
 DECILE_PNG_OUTPUT = FIGURE_OUTPUT / "figure_b_temperature_nonlinear_decile.png"
 
+CONTROL_COLUMNS = [term.strip() for term in CONTROLS.split("+")]
+
 BASE_COLUMNS = [
     "cesd_z",
-    "age",
-    "female",
-    "edu_yrs",
-    "married",
-    "widowed",
+    *CONTROL_COLUMNS,
     "month",
     "year",
     "wave",
