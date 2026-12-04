@@ -13,17 +13,23 @@ from library.render import make_regression_table, render_table_to_latex
 
 
 def make_table() -> None:
-    analysis_df["jobloss_occupation_sector"] = analysis_df[
-        "current_job_sector"
-    ].combine_first(analysis_df["job_loss_sector"])
+    # Sector codes 1-10 (TK19AB / TK46G); respondents with no sector form their own category (0).
+    analysis_df["jobloss_occupation_sector"] = (
+        analysis_df["current_job_sector"]
+        .combine_first(analysis_df["job_loss_sector"])
+        .fillna(0)
+        .astype("int64")
+    )
     occupation_sector_codes = sorted(analysis_df["jobloss_occupation_sector"].unique())
     occupation_sector_terms = []
-    for sector_code in occupation_sector_codes[1:]:
+    for sector_code in occupation_sector_codes:
+        if sector_code == 1:  # agriculture is the reference sector
+            continue
         sector_column = f"jobloss_occ_sector_{sector_code}"
         analysis_df[sector_column] = (
             analysis_df["jobloss_occupation_sector"].eq(sector_code).astype("Int32")
         )
-    occupation_sector_terms.append(sector_column)
+        occupation_sector_terms.append(sector_column)
 
     occupation_sector_slope_terms = " + ".join(
         f"{sector_column} + {sector_column}:{MAIN_TEMP_MEASURE}"
