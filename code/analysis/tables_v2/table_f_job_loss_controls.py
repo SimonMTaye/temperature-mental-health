@@ -8,8 +8,10 @@ from library.specs import (
     CONTROLS,
     FE_NO_WAVE,
     RegressionSpec,
+    update_formula_search_replace,
 )
 from library.render import make_regression_table, render_table_to_latex
+from analysis.tables_v2.table_b_temperature_and_shock_effects import WETBULB_MEASURE
 
 
 def make_table() -> None:
@@ -68,15 +70,33 @@ def make_table() -> None:
             show_terms=jobloss.show_terms,
         ),
     ]
+    # Wet-bulb versions of the baseline and sector x heat columns (paper Table A.5, Panel B).
+    jobloss_slope_specs += [
+        update_formula_search_replace(spec, MAIN_TEMP_MEASURE, WETBULB_MEASURE)
+        for spec in jobloss_slope_specs[:2]
+    ]
+    titles = [spec.title for spec in jobloss_slope_specs]
+    titles[4:] = ["Wet-bulb Job Loss", "Wet-bulb + Sector x Heat"]
     rename_dict = {
         JOB_LOSS_MAIN: "Job Loss",
         MAIN_TEMP_MEASURE: "Heat",
+        WETBULB_MEASURE: "Heat",
     }
+    n_columns = len(jobloss_slope_specs)
     table = make_regression_table(
         jobloss_slope_specs,
         rename=rename_dict,
         keep=["Job Loss:Heat"],
-        titles=[spec.title for spec in jobloss_slope_specs],
+        titles=titles,
+        custom_model_stats={
+            "Respondents": [analysis_df["pidlink"].nunique()] * n_columns,
+            "Respondents with job loss": [
+                analysis_df.loc[analysis_df[JOB_LOSS_MAIN].eq(1), "pidlink"].nunique()
+            ]
+            * n_columns,
+            "District clusters": [analysis_df["kabupaten_full_code"].nunique()]
+            * n_columns,
+        },
     )
     render_table_to_latex(
         table,
