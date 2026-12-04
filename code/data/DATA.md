@@ -72,7 +72,8 @@ when the interface fits.
 - `main.py`: idempotently unpacks configured IFLS archives, then runs ordered
   pipeline modules by dependency layer.
 - `config.py`: central path constants for the project, raw IFLS data, generated
-  data, output folders, GADM, and GEE settings.
+  data, output folders, GADM, the Pink Sheet and commodity-price source, and GEE
+  settings.
 - `01_extract_individuals.py`: builds person-wave IFLS4/IFLS5 interview records
   with dates and normalized admin codes.
 - `02_build_geography.py`: builds the kabupaten polygon/centroid lookup from
@@ -116,7 +117,11 @@ when the interface fits.
   and screening columns.
 - `_sentinels.py`: IFLS sentinel-code cleaning helpers.
 - `_stata.py`: typed eager Stata reader wrapper.
-- `_commodity_prices.py`: hard-coded commodity-price series and decline helpers.
+- `_commodity_prices.py`: palm-oil price series and decline helpers. The series
+  is hard-coded by default; `COMMODITY_PRICE_SOURCE` in `config.py` switches it
+  to the World Bank Pink Sheet spreadsheet.
+- `_commodity_prices_from_pinksheet.py`: reads monthly prices from the Pink Sheet
+  (`PINK_SHEET_PATH`), checking it is the January 2025 release.
 
 ## Anti-patterns
 - Do not duplicate this guide's data-pipeline rules in `AGENTS.md`; keep
