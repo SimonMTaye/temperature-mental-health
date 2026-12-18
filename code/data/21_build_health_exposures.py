@@ -1,14 +1,10 @@
-"""Build additional stressor variables — health-related and bereavement-related.
+"""Build person-wave indicators of illness, hospitalization, accidents and widowhood.
 
-Adds, per (pidlink, wave):
-  recent_acute_symptom    1 if respondent reported ANY symptom in the past 4 weeks (b3b_ma2.ma01==1)
-  recent_hospitalised     1 if hospitalised in past 12 months (b3b_rn2.rn01==1)
-  recent_accident_2y      1 if had an accident with treatment in past 2 years
-                          (b3b_ma1.ma15==1 AND ma16y within 2 years of interview year)
-  recently_widowed_5y     1 if any past marriage ended in widowhood (kw11b==2)
-                          AND ended within 5 years of interview (kw18y, kw18m)
+The symptom count covers the preceding four weeks. The other recall periods
+are one year for hospitalization, two years for accidents and five years
+for widowhood.
 
-Output: data/generated/21_health_bereavement_shocks.parquet
+Output file: data/generated/21_health_bereavement_shocks.parquet
 """
 
 import numpy as np
@@ -26,8 +22,7 @@ IFLS_FOLDERS = {
 
 
 def _acute_symptom_from_df(df: pd.DataFrame, *, wave: str) -> pd.DataFrame:
-    """Count of distinct symptoms reported in the past 4 weeks. Most adults have ≥1
-    so we use the COUNT (mean ≈ 3) and a 'many symptoms' (top quartile, ≥ 5) flag."""
+    """Count reported symptoms and flag respondents reporting at least five."""
     df["had_symptom"] = (df.ma01 == 1).astype(int)
     counts = (
         df.groupby("pidlink")["had_symptom"].sum().rename("n_symptoms").reset_index()

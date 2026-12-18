@@ -20,12 +20,10 @@ from data.config import GEE_PROJECT_ID, GENERATED_DATA, TMP_TEMPERATURE_HOURLY a
 from data._schemas import HOURLY_TEMPERATURE_SCHEMA
 from library.log import log
 
-# 2 hours x 2,211 polygons = 4,422 features per getInfo() call.
-# GEE's getInfo response limit is ~5,000 features, so BATCH_HOURS cannot
-# be raised without first splitting geographies into separate calls.
+# Each request returns one record per polygon and hour.
 BATCH_HOURS = 2
 MAX_WORKERS = (
-    4  # Conservative: 4 concurrent getInfo() calls, well under GEE's ~3 req/s limit
+    4  # Concurrent Earth Engine requests
 )
 KEY_COLUMNS = ["gadm_fullcode", "datetime_utc"]
 REPAIR_BUFFER_DEGREES = (0.03, 0.05, 0.10, 0.15)
@@ -44,8 +42,7 @@ def init_gee() -> None:
 
 
 def shapely_to_ee(g) -> ee.Geometry:
-    # Simplify to ~0.02 deg (~2 km) -- vastly smaller than ERA5-Land's 9 km grid,
-    # so polygon-mean is unchanged. Cuts payload ~10x.
+    # Simplify polygons at 0.02 degrees to reduce the size of Earth Engine requests.
     g = g.simplify(0.02, preserve_topology=True)
     return ee.Geometry(g.__geo_interface__, opt_geodesic=False, opt_evenOdd=True)
 
@@ -205,7 +202,7 @@ def normalize_cached_window(cached: pd.DataFrame) -> pd.DataFrame:
 
 
 def read_cached_window(path) -> pd.DataFrame | None:
-    """Read a wave tmp cache, ignoring legacy caches keyed by kabupaten_code."""
+    """Read cached hours for the wave when the key includes gadm_fullcode."""
     if not path.exists():
         return None
     cached = pd.read_parquet(path)
@@ -419,7 +416,7 @@ def pull_wave_from_scratch(
     geographies: pd.DataFrame,
     fetch_time: pd.Timestamp,
 ) -> pd.DataFrame:
-    """Run the original full-wave pull when no usable tmp cache exists."""
+    """Download a complete wave when no usable cache exists."""
     fc = build_feature_collection(geographies)
     start_t, end_excl_total = hourly_window_bounds(start, end)
     starts = pd.date_range(

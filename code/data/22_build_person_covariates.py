@@ -1,18 +1,10 @@
-"""Build per-(pidlink, wave) stressor / covariate variables for IFLS4 and IFLS5.
+"""Build demographic and household covariates for each person and wave.
 
-Outputs: data/generated/22_stressors.parquet
-  pidlink, wave, age, sex, married, widowed, edu_yrs, urban,
-  hh_size, pce_log, pce_quintile,
-  loan_rejected,
-  disaster_5yr, disaster_severe_5yr,
-  hh_with_adl_limit (proxy: caregiver burden)
+Per capita expenditure uses pce07nom.dta for IFLS4 and the KS0 expenditure
+module and household roster for IFLS5. Quintiles are calculated within wave.
+Household disaster and credit indicators are shared by household members.
 
-Notes
------
-- "PCE" for IFLS4 = pre-computed nominal monthly per-capita expenditure (pce07nom.dta).
-- "PCE" for IFLS5 = computed here from b1_ks0/ks2/ks3 (food + non-food monthly).
-- Disaster variables are HH-level (b2_nd1) — broadcast to all adults in HH.
-- Quintiles computed within wave so they're comparable across waves.
+Output file: data/generated/22_stressors.parquet
 """
 
 import numpy as np
@@ -46,8 +38,8 @@ MISSING_EDU_YEARS = -100
 # maximum years credited when AR17 says the respondent graduated from that level
 # (AR17 == 7). The levels follow the IFLS AR16 labels and Indonesian schooling
 # structure: SD/MI/Paket A = 6, SMP/MTs/Paket B = 9, SMA/MA/SMK/Paket C = 12,
-# S1/open university = 16, S2 = 18, and S3 = 21. Keep D1/D2/D3 at the current
-# project value of 16 because AR16 pools those diplomas.
+# S1/open university = 16, S2 = 18, and S3 = 21. The pooled D1/D2/D3
+# category is assigned 16 years.
 EDU_LEVEL_YEARS = {
     1: 0,  # Unschooled
     90: 0,  # Kindergarten
@@ -64,7 +56,7 @@ EDU_LEVEL_YEARS = {
     6: 12,  # Vocational senior high / SMK
     15: 12,  # Education C / Paket C, SMA equivalent
     74: 12,  # Madrasah Aliyah, SMA equivalent
-    60: 16,  # Diploma D1/D2/D3 are pooled; retain the project max-year value.
+    60: 16,  # Pooled diploma category (D1/D2/D3)
     61: 16,  # University S1
     62: 18,  # University S2
     63: 21,  # University S3
@@ -117,9 +109,8 @@ def _education_years(edu_lvl: pd.Series, edu_grade: pd.Series) -> pd.Series:
     # AR17 code 96 is assigned zero years when the education level is known.
     years.loc[valid_level & grade.eq(96)] = 0
 
-    # If grade == 7 that means, the level of schooling is completed
+    # AR17 code 7 indicates completion of the reported level.
     graduated = valid_level & grade.eq(7)
-    # Set years to that level's max years for those who graduated (eg. 12 for high school)
     years.loc[graduated] = max_years.loc[graduated].astype("Int64")
 
     # For incomplete levels, subtract the number of grades remaining.
@@ -247,17 +238,13 @@ def _ifls4_demographics() -> pd.DataFrame:
 
 
 def _ifls5_pce() -> pd.DataFrame:
-    """Approx monthly per-capita expenditure for IFLS5.
-    weekly -> *4.33; monthly stays as is. Sums major modules.
-    Quintile within IFLS5 sample.
-    """
-    # b1_ks0 has weekly food (ks02a) + monthly non-food various items at HH level
+    """Approximate monthly expenditure per person using the IFLS5 household roster."""
     ks0 = read_stata_df(IFLS5_FOLDER / "b1_ks0.dta", convert_categoricals=False)
-    # Aggregate any monetary monthly columns we can identify
+    # Select numeric KS fields.
     money_cols = [
         c for c in ks0.columns if c.startswith("ks") and ks0[c].dtype.kind in "if"
     ]
-    # ks02a/ks04b are weekly food; rest monthly
+    # Scale KS02A by 4.33 weeks per month and exclude KS04B from the sum.
     weekly_food = ks0.get("ks02a", 0).fillna(0) * 4.33
     monthly_other = pd.Series(0.0, index=ks0.index)
     for c in money_cols:

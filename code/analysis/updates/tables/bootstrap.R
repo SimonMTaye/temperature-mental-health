@@ -1,13 +1,9 @@
 # Table A.6. Null-imposed wild cluster bootstrap with district-level Rademacher weights.
-# fwildclusterboot projects out one fixed effect and keeps the rest as dummy
-# columns. We project out kecamatan (nested in kabupaten clusters) everywhere
-# except the individual-FE column, where we project out pidlink (20k levels)
-# and keep kecamatan as dummies. pidlink is not nested in kabupaten for people
-# who changed kabupaten between waves.
+# The bootstrap absorbs kecamatan effects and includes the other fixed effects
+# as indicators. In column 2 it absorbs person effects instead, since movers
+# can appear in different districts across waves.
 #
-# Formulas mirror code/library/specs.py and
-# code/analysis/tables_v2/table_b_temperature_and_shock_effects.py; keep them
-# in sync. Singleton fixed effects are dropped first, as pyfixest does.
+# The specifications follow Table 3. Both implementations drop singletons.
 
 suppressPackageStartupMessages({
   library(fixest)
@@ -52,11 +48,8 @@ load_analysis_data <- function() {
   df
 }
 
-# Identification (as in Table B): kecamatan and month-by-year fixed effects
-# (plus individual FE in column 2), so heat effects come from 7-day weather
-# deviations around local and calendar norms. The differential term assumes
-# those deviations are as good as random with respect to shock status within
-# kecamatan and month-year.
+# All models include kecamatan and month-year effects. Column 2 also
+# includes person effects.
 triple_diff <- function(group, post) {
   sprintf("cesd_z ~ %s * %s * %s + %s | %s", group, post, HEAT, CONTROLS, FE)
 }
@@ -106,11 +99,9 @@ coefficient_name <- function(fit, param) {
   matches
 }
 
-# Fit the Table B model, then refit on exactly its estimation sample (after NA
-# and singleton drops) so fwildclusterboot sees the same rows. The refit uses
-# the bootstrap formula where one is given (panel column) and must reproduce
-# the Table B coefficient. Reported coefficients, SEs and p-values come from
-# the Table B model.
+# Refit on the Table 3 estimation sample after excluding missing values and
+# singletons. The bootstrap specification must reproduce the original
+# interaction coefficient, including in the model with person effects.
 fit_models <- function(spec) {
   table_b <- feols(as.formula(spec$formula), data = spec$data, fixef.rm = "singleton",
                    cluster = CLUSTER, notes = FALSE, warn = FALSE)

@@ -62,16 +62,13 @@ def clean_gadm_code(value: object) -> str:
 
 
 def parse_geo_codes_ifls5() -> pd.DataFrame:
-    """
-    Extract household geography from a wave's screening file.
-    Rename and standardize
-    """
+    """Standardize household location codes from the IFLS5 screening file."""
     cfg = IFLS5
     screening_dataset = read_stata_df(
         cfg["file"],
         convert_categoricals=False,
     )
-    # Reverse the dict so mapping works
+    # Rename survey fields using the common location identifiers.
     rename_dict = {v: k for k, v in cfg["geo_columns"].items()}
     screening_dataset = screening_dataset.rename(columns=rename_dict)
     screening_dataset = screening_dataset[cfg["geo_columns"].keys()].copy()
@@ -191,19 +188,13 @@ def community_kecamatan_mapping() -> pd.DataFrame:
 
 
 def parse_geo_codes_ifls4() -> pd.DataFrame:
-    """
-    Extract household geography from a wave's screening file.
-    Rename and standardize
-
-    Does additional work to convert IFLS4 2007 BPS codes to 2014 BPS codes compatible with GADM boundaries
-
-    """
+    """Map IFLS4 household location codes to the 2014 BPS boundaries."""
     cfg = IFLS4
     screening_dataset = read_stata_df(
         cfg["file"],
         convert_categoricals=False,
     )
-    # Reverse the dict so mapping works
+    # Rename survey fields using the common location identifiers.
     rename_dict = {v: k for k, v in cfg["geo_columns"].items()}
     screening_dataset = screening_dataset.rename(columns=rename_dict)
     # Rename 2000 codes as well since mapping dict doesn't have all the 2007 codes
@@ -237,7 +228,7 @@ def parse_geo_codes_ifls4() -> pd.DataFrame:
     screening_dataset["bps_mapping"] = screening_dataset.bps_mapping.map(
         {"both": "unique", "left_only": "no_2014_match", "right_only": "no_2007_match"}
     )
-    # For the good matches, no further work is needed
+    # Use one-to-one BPS matches directly.
     good_matches = screening_dataset[screening_dataset.bps_mapping == "unique"]
     good_matches["gadm_fullcode"] = good_matches.kecid14
 
@@ -295,7 +286,7 @@ def parse_geo_codes_ifls4() -> pd.DataFrame:
     good_matches = pd.concat([good_matches, community_matches], ignore_index=True)
 
     # Standardize the column names for geo codes (exclude hhid to keep hhid14 intact)
-    # We use IFLS5 geo codes since we are using IFLS5 household tracking
+    # The household tracking file uses IFLS5 location codes.
     geo_rename = {
         v: k
         for k, v in IFLS5["geo_columns"].items()
@@ -317,7 +308,6 @@ def parse_geo_codes_ifls4() -> pd.DataFrame:
     household_mapping = household_mapping[household_mapping.mover14 <= 2].copy()
     # Keep only households that existed in 2007 IFLS4
     household_mapping = household_mapping[household_mapping.hhid07.notna()].copy()
-    # Drop duplicate hhid07 (household splits) to ensure 1:1 merge
     # Retain the first eligible record in the tracking file for each split household.
     household_mapping = household_mapping.drop_duplicates(
         subset=["hhid07"], keep="first"
@@ -506,8 +496,7 @@ def parse_ifls4_survey_info() -> pd.DataFrame:
 
     survey_info["hhid"] = survey_info["hhid07"]
     survey_info["wave"] = "IFLS4"
-    # The IFLS4 cover file has one February 30 in 2008. The analysis assigns
-    # February 28 to that entry. Identify it by its date to keep IDs out of code.
+    # Recode the single 30 February 2008 entry in the IFLS4 cover file to 28 February.
     invalid_date = survey_info.year.eq(2008) & survey_info.month.eq(2) & survey_info.day.eq(30)
     if invalid_date.sum() > 1:
         raise ValueError("Expected at most one IFLS4 February 30. Check the input release.")

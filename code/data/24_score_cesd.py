@@ -1,11 +1,13 @@
-"""Score CES-D-10 within each wave.
+"""Score the ten CES-D items and standardize scores within wave.
 
-The IFLS4 codebook and the item ordering used here differ. This analysis uses the
-Andresen ordering in both waves, treating E (hopeful) and H (happy) as positive.
-The choice is motivated by the high IFLS4 endorsement rates at E and H. Those
-rates alone cannot establish item wording. IFLS4 uses a yes/no screener before
-the frequency response. IFLS5 asks frequency directly. Only complete ten-item
-records enter the analysis file. The binary indicator uses a threshold of 10.
+The IFLS4 English household questionnaire (Book 3B, section KP, p. 12)
+identifies E as hopeful and H as happy. Both waves reverse these two items.
+The IFLS4 codebook lists a different order. Scoring follows the questionnaire.
+
+IFLS4 uses a yes/no screen. A negative screen or an affirmative screen
+without a valid frequency receives zero before reverse coding. IFLS5 asks
+frequency directly. The total requires ten scored items. Table 1 uses a
+cutoff of 10 and Table A.2 uses 8.
 """
 
 import pandas as pd

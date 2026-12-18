@@ -45,7 +45,7 @@ def make_specs():
         df = old_spec.df.copy()
         df[outcome] = winsorized(df[outcome])
         dv_mean = df[outcome].mean()
-        # If jobloss spec, then no post so handle that
+        # Job loss has no common event date. The palm shock uses the IFLS5 indicator.
         rhs = group if post is None else f"{group} * {post}"
         effect_term = group if post is None else f"{group}:{post}"
         post_term = post if post is not None else "post"

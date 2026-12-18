@@ -1,4 +1,4 @@
-"""Derived quantities reported in the text. Table letters are the source module IDs."""
+"""Calculate quantities reported in the manuscript from the analysis data and table estimates."""
 import csv
 from functools import cache
 from math import isfinite
@@ -87,7 +87,7 @@ def _helper_table_b_binary_shock_differentials(row: int) -> list[float]:
 
 
 # ---------------------------------------------------------------------------
-# Table A: heat main effects
+# Table 2. Average heat effects
 # ---------------------------------------------------------------------------
 
 
@@ -169,7 +169,7 @@ def table_b_population_effect_palm() -> float:
 
 
 # ---------------------------------------------------------------------------
-# Table C: balance (column 4 = urban vehicle owners after the cut; row 8 = transport)
+# Table A.4. Transport spending in row 8, column 4
 # ---------------------------------------------------------------------------
 
 
@@ -185,7 +185,7 @@ def table_c_percent_gap_fuel_price_vs_transport() -> float:
 
 
 # ---------------------------------------------------------------------------
-# Table D: palm farmer definitions
+# Table A.8. Alternative definitions of palm-farming households
 # ---------------------------------------------------------------------------
 
 
@@ -198,7 +198,7 @@ def table_d_max_differential() -> float:
 
 
 # ---------------------------------------------------------------------------
-# Table E: job loss windows (columns 1-3 up to nine months, 4-6 a year or more)
+# Table A.3. Job-loss windows of up to nine months and of one year or longer
 # ---------------------------------------------------------------------------
 
 
@@ -219,7 +219,7 @@ def table_e_max_differential_1_year_or_more() -> float:
 
 
 # ---------------------------------------------------------------------------
-# Table H: summary statistics (shares shown as percentages in the text)
+# Table 1. Summary statistics expressed as percentages in the text
 # ---------------------------------------------------------------------------
 
 
@@ -240,7 +240,7 @@ def table_h_percent_urban_vehicle_owners() -> float:
 
 
 # ---------------------------------------------------------------------------
-# Table I: stressor effects on household income (row 2 = DV mean)
+# Table A.10. Income losses relative to mean household earnings
 # ---------------------------------------------------------------------------
 
 
@@ -261,7 +261,7 @@ def table_i_percent_of_mean_income_loss_job_loss() -> float:
 
 
 # ---------------------------------------------------------------------------
-# Table J: palm smallholders (column 2 self-employed, column 3 wage workers)
+# Table A.1. Relative difference between the interactions in columns 2 and 3
 # ---------------------------------------------------------------------------
 
 
@@ -270,7 +270,7 @@ def table_j_percent_difference_self_employed_vs_wage() -> float:
 
 
 # ---------------------------------------------------------------------------
-# Table N: sleep (column 1 urban vehicle owners; coefficients in hours)
+# Table A.12. Sleep duration in hours for urban vehicle owners in column 1
 # ---------------------------------------------------------------------------
 
 
@@ -286,12 +286,12 @@ def write_numbers(path: Path, benchmark_sd=None):
             raise ValueError(f"Non-finite result for {quantity}")
         rows.append([page, quantity, f"{value:.10g}", unit, source])
 
-    # The printed IFLS4 price used an older endpoint. Make that choice visible.
+    # The reported price calculation includes August 2008. Figure A.2 ends in July.
     first = palm_price("2007-07", "2008-08")
     second = palm_price("2014-09", "2015-09")
-    add(8, "IFLS4 palm price", first, "USD/MT", "July 2007–August 2008, legacy endpoint used for the printed value. The text says July 2008.")
+    add(8, "IFLS4 palm price", first, "USD/MT", "July 2007–August 2008 (14 monthly prices)")
     add(8, "IFLS5 palm price", second, "USD/MT", "September 2014–September 2015")
-    add(8, "Palm price decline", 100*(1-second/first), "%", "Monthly series and legacy IFLS4 endpoint")
+    add(8, "Palm price decline", 100*(1-second/first), "%", "July 2007–August 2008 compared with September 2014–September 2015")
     current = palm_price("2007-07", "2008-07")
     print(f"Page 8 check: ending in July 2008 gives {current:.2f} USD/MT and a {100*(1-second/current):.2f}% decline.")
     hh = analysis_df.drop_duplicates(["wave", "hhid"])

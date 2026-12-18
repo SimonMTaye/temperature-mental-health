@@ -52,7 +52,7 @@ def format_stat(value: float, decimals: int = STATS_DECIMALS) -> str:
 
 
 def write_table_stats(table_name: str, grid: StatsGrid) -> None:
-    """Replace output/stats/table_<table_name>/ with one file per statistic."""
+    """Write one file per statistic to the temporary table directory."""
     output_dir = STATS_OUTPUT / f"table_{table_name}"
     output_dir.mkdir(parents=True, exist_ok=True)
     for stale_file in output_dir.glob(f"table_{table_name}_*.tex"):

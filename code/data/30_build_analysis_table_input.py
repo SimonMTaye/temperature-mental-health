@@ -1,9 +1,6 @@
-"""Build the canonical analysis input.
+"""Assemble the person-wave dataset for the tables, figures and text calculations.
 
-This is the single downstream-facing person-wave artifact consumed by analysis,
-table, and figure scripts.
-
-Output: data/generated/30_analysis_table_input.parquet
+Output file: data/generated/30_analysis_table_input.parquet
 """
 
 import pandas as pd
@@ -30,9 +27,7 @@ CESD_FACTOR_COLUMNS = [
     "posaffect_z",
 ]
 ALLOWED_TRAVEL_METHODS = {1, 2, 3, 4, 8, 9}
-# Columns of the headline regression in library/specs.py:
-# cesd_z ~ tmean_7d + CONTROLS | month*year + gadm_fullcode.
-# Kept in sync by hand because library.specs loads this table on import.
+# Required variables and fixed effects for Table 2, column 1.
 ESTIMATION_COLUMNS = [
     "cesd_z",
     "tmean_7d",
@@ -65,17 +60,14 @@ IFLS4_COLUMNS = [
 
 
 def add_ifls4_measurements(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
+    """Attach baseline characteristics to each wave by respondent ID."""
     wave4 = (
         df
-        # Filter to rows where wave = ifls4
         .query("wave == 'IFLS4'")
-        # Keep pidlink plus IFLS4 baseline worker columns
         .filter(
             items=columns + ["pidlink"],
         )
-        # Add IFLS4 dummy to every column
         .add_suffix("_ifls4", axis=1)
-        # Rename pidlink back to pidlink (remove suffix)
         .rename(columns={"pidlink_ifls4": "pidlink"})
     )
     return df.merge(wave4, on="pidlink", how="left", validate="m:1")
@@ -135,12 +127,9 @@ def build_core_panel() -> pd.DataFrame:
 
 
 def adjust_currencies(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
-    """Deflate nominal values to real using wave-level IDR CPI and convert to USD.
+    """Convert rupiah to nominal USD at the interview-month exchange rate.
 
-    Produces three variants for each monetary column:
-      - ``{col}_real``: Real 2014 IDR (nominal IDR × wave-level IDR deflator)
-      - ``{col}_real_usd``: Nominal USD at the interview-month exchange rate
-      - ``{col}_real_2010_usd``: Constant 2010 USD (nominal USD deflated by US CPI-U)
+    Multiply nominal USD by the CPI-U deflator to obtain constant 2010 USD.
     """
     for col in columns:
         df[f"{col}_nominal_usd"] = df[f"{col}"] * df.conversion_factor
@@ -171,13 +160,10 @@ def add_travel_distance_z_scores(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def restrict_to_estimation_sample(df: pd.DataFrame) -> pd.DataFrame:
-    """Keep only the person-waves that enter the headline regression.
+    """Select complete observations for Table 2, column 1.
 
-    Drops rows missing any regression variable (in practice years of education,
-    ethnicity, or religion), then repeatedly drops rows that are alone in a
-    kecamatan or month-by-year fixed-effect cell, mirroring pyfixest's singleton
-    removal. Every table then reports the same sample. Run after all
-    sample-wide derived variables so their values match earlier builds.
+    Iteratively remove singleton subdistrict and month-year cells. Other
+    models apply additional restrictions for their outcomes and exposures.
     """
     n_start = len(df)
     df = df.dropna(subset=ESTIMATION_COLUMNS)
@@ -270,7 +256,7 @@ def main() -> None:
                 .transform("max")
             ),
             palm_price_gap_all=lambda df: df.palm_price_wave4 - df.palm_price_wave5,
-            # Replace with missing if palm_farmer_hh_ifls4 is 0, to avoid dividing by zero
+            # Set the price gap to zero outside the baseline palm group when both prices exist.
             palm_price_gap=lambda df: (
                 (df.palm_price_wave4 - df.palm_price_wave5) * df.palm_farmer_hh_ifls4
             ),
@@ -279,7 +265,6 @@ def main() -> None:
                 / df.palm_price_gap.std()
                 * df.palm_farmer_hh_ifls4
             ),
-            # Deflate total expenditure and job income variables and non labor income
         )
         .pipe(
             adjust_currencies,

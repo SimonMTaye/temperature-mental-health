@@ -17,8 +17,8 @@ def make_table() -> None:
         .filter(items=["pidlink", "job_self_employed"])
         .rename(columns={"job_self_employed": "job_self_employed_ifls4"})
     )
-    # The wage column includes all other palm-group observations, including
-    # those without an observed IFLS4 self-employment indicator.
+    # Column 2 includes self-employed and unpaid family workers (IFLS4 TK24A).
+    # Column 3 includes all other palm-group records, including missing status.
     palm_df = (
         analysis_df.copy()
         .merge(wave4, on="pidlink", how="left", validate="m:1")

@@ -91,16 +91,31 @@ This command builds the analysis file and stops if that file already exists. It 
 
 The LaTeX files contain the table bodies. Supply captions and notes in the manuscript and load `booktabs`, `amsmath` and `makecell`. To fit a wide table, load `graphicx` and use `\resizebox{\linewidth}{!}{\input{output/tables/table_3.tex}}`.
 
-## Calculation notes
+## How to interpret the results
 
-- **Geography and fuel policy.** Geographic match rates count distinct household-wave records. The post-cut interview share uses all IFLS5 observations before restrictions for the fuel model.
-- **Palm-oil prices, page 8.** The monthly series in `code/data/_commodity_prices.py` comes from the January 2025 World Bank Pink Sheet. The printed USD 1,096 per tonne uses July 2007 through August 2008. The text and Figure A.2 end in July 2008. The CSV identifies the longer window and the console reports the calculation for the stated dates.
-- **Crop shares, page 17.** `inputs/plantation_2007.csv` contains land and production statistics for eight crops in 14 provinces from BPS, *Statistical Yearbook of Indonesia 2009*, with revised oil-palm area from *Indonesian Oil Palm Statistics 2009*, Table 3.1. `inputs/prices_2007.csv` gives World Bank and FAO prices, units and conversions. The denominator covers those eight crops in those provinces.
-- **Effect sizes, pages 21–22.** The program estimates two stacked Wald tests and the difference between the 90th and 10th percentiles of residual temperature. The CSV reports the two warm–cool contrasts in standard deviations. The 19%–38% comparison requires an external intervention effect that the manuscript does not specify precisely. To calculate the ratios, add `--benchmark-sd` followed by the positive magnitude of that effect in standard deviations to the `results` command.
-- **Inference, Table A.6.** Standard errors are clustered by district (kabupaten) unless indicated otherwise. The wild cluster bootstrap imposes the null and uses 9,999 Rademacher draws with seed 20261120. The R and Python estimates must agree on coefficients, sample sizes and district counts. In the reference run, bootstrap p-values differed from the manuscript in columns 4–6 and confidence limits differed in columns 2, 4 and 5. These differences did not change significance at 1%, 5% or 10%.
+The unit of observation is a respondent in a survey wave. The 58,906 observations represent 38,703 people. Each model uses observations with the required variables and drops singleton fixed-effect cells.
 
-## Software versions
+- **Table 1 and Figure A.1** use person-wave observations. Table 1 calculates each mean from the nonmissing values of that variable. Geographic match rates in `text_numbers.csv` instead count each household once per wave.
+- **Table 3 and Tables A.2, A.7 and A.12** report group means before the model-specific exclusions. The price-exposure variable in column 3 of Table 3 and Tables A.2 and A.7 is continuous. Its mean is measured in standardized units. Table A.2 reports the pooled outcome mean. The fuel-cut share in the CSV uses all IFLS5 interviews in the analysis file.
+- **Table A.1** classifies respondents in palm-farming households by their own IFLS4 employment status. Column 2 includes self-employment and unpaid family work (TK24A codes 1–3 and 6). Column 3 includes all other palm-group observations, including those without a recorded employment status.
+- **Table A.4** reports the sample size for the age row. Income and transport spending have fewer observations. The transport calculation on page 24 divides the change in column 4 by the pooled mean in column 1.
+- **Table A.8** defines the exposed group in column 2 by palm-farming status in both waves. Respondents who enter or leave palm farming remain in the comparison group.
+- **Table A.10** reports mean household earnings across all available income records after winsorization. The percentages on page 24 use this common denominator.
 
-The reference run used Windows, R 4.4.3, `fixest` 0.14.0, `fwildclusterboot` 0.14.3, `dqrng` 0.4.1, `nanoparquet` 0.5.1, `summclust` 0.7.0 and `collapse` 2.1.0. The Windows binaries for `fwildclusterboot` and `summclust` were built under R 4.5.3.
+## Calculations in the text
 
-The reference run used Python 3.12.14 and PyFixest 0.60.0 with an existing analysis file. The installation instructions use Python 3.13 and PyFixest 0.50.1 as specified in the package files. A fresh installation with those versions remains untested.
+**Palm-oil prices (pages 8 and 16).** The monthly series in `code/data/_commodity_prices.py` comes from the January 2025 World Bank Pink Sheet. The IFLS4 dates shown in Figure A.2, July 2007 through July 2008, give a mean of USD 1,106.54 per tonne. The IFLS5 mean of USD 701.38 is 36.61% lower. Including August 2008 gives USD 1,096.33 and a decline of 36.02%, which round to the values reported on page 8. The CSV uses this longer window. The console reports the result for the figure's dates. Both calculations use September 2014 through September 2015 for IFLS5.
+
+**Crop shares (page 17).** `inputs/plantation_2007.csv` contains land and production statistics for eight crops in 14 provinces from BPS, *Statistical Yearbook of Indonesia 2009*, with revised oil-palm area from *Indonesian Oil Palm Statistics 2009*, Table 3.1. `inputs/prices_2007.csv` gives World Bank and FAO prices, units and conversions. The denominator covers those eight crops in those provinces.
+
+**Effect sizes (pages 21–22).** The program computes two stacked Wald tests and the difference between the 90th and 10th percentiles of residual temperature. The CSV reports the corresponding warm–cool contrasts in standard deviations. The comparison with intervention effects requires an external benchmark. To compute the percentages, add `--benchmark-sd` followed by the positive magnitude of that effect in standard deviations to the `results` command.
+
+## Inference and software versions
+
+Table A.6 reports district-clustered, two-way clustered and wild cluster bootstrap inference. The bootstrap imposes the null and uses 9,999 Rademacher draws with seed 20261120. The program checks that R and Python agree on coefficients, sample sizes and district counts.
+
+In the reference run, the bootstrap p-values in columns 4–6 and confidence limits in columns 2, 4 and 5 differed from the December 3 manuscript. All significance decisions at 1%, 5% and 10% were unchanged.
+
+The reference run used a prepared analysis file on Windows with Python 3.12.14, PyFixest 0.60.0, R 4.4.3, `fixest` 0.14.0, `fwildclusterboot` 0.14.3, `dqrng` 0.4.1, `nanoparquet` 0.5.1, `summclust` 0.7.0 and `collapse` 2.1.0. The Windows binaries for `fwildclusterboot` and `summclust` were built under R 4.5.3.
+
+The installation instructions use Python 3.13 and PyFixest 0.50.1 from the package configuration. A fresh installation with these versions has yet to be verified.

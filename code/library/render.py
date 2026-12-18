@@ -30,7 +30,7 @@ DIFFERENTIAL_HEAT_EFFECT_TERM = "differential_impact_heat"
 
 @dataclass(frozen=True)
 class RegressionSpec:
-    """Specification for a regression test case."""
+    """Model formula, sample and display settings for a regression."""
 
     title: str
     formula: str

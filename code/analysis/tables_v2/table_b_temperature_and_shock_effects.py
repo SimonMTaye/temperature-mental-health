@@ -205,10 +205,10 @@ def heat_stats(models) -> list[tuple[float, float, float]]:
 def sharpened_q_values(
     temperature_models, wetbulb_models, coefficient_stats_fn
 ) -> tuple[list[str], list[str]]:
-    """Anderson (2008) sharpened FDR q-values for one coefficient row of Table B.
+    """Compute sharpened q-values for one row of Table 3 (Anderson 2008).
 
-    The coefficient's 14 estimates (7 columns x both panels) form one family;
-    the differential-impact and heat rows are corrected as separate families.
+    Each family contains 14 estimates across seven columns and two panels.
+    The interaction and main effect rows form separate families.
     """
     stats = coefficient_stats_fn(temperature_models) + coefficient_stats_fn(
         wetbulb_models
@@ -247,7 +247,7 @@ def panel_rows(
     q_values: list[str] | None = None,
     heat_q_values: list[str] | None = None,
 ) -> str:
-    """Panel rows; [q] rows are shown only when q-values are given (Table B)."""
+    """Format one panel, including bracketed q-values when supplied."""
     differential_coefs, differential_ses = coefficient_rows(
         "Differential Impact of Heat", differential_impact_stats(models)
     )
@@ -291,7 +291,7 @@ def observation_counts(models) -> list[int]:
 
 
 def bottom_stats(specs: list[dict], models) -> StatsGrid:
-    """Observations and Stressed Group Proportion rows, matching the table bottom."""
+    """Report model sample sizes and group means before fixed-effect exclusions."""
     return [
         bottom_row(observation_counts(models)),
         bottom_row(stressed_group_proportions(specs)),

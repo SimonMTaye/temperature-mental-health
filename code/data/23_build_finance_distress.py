@@ -1,14 +1,10 @@
-"""Build additional financial-distress stressors.
+"""Compute upper-quartile indicators for debt and inpatient spending within each wave.
 
-  high_debt        : top-quartile of HH debt within wave.
-                     IFLS5 uses b2_bh.bh28  (current outstanding loan stock).
-                     IFLS4 uses b2_bh.bh10  (loan amount taken out in past 12 mo — a flow).
-                     Each wave's quartile is measured WITHIN that wave, so wave FE absorbs
-                     the conceptual difference between stock and flow.
-  high_medical_oop : top-quartile (within wave) of hospitalisation OOP cost (b3b_rn1.rn19),
-                     among adults who were hospitalised in past 12 months. Zero otherwise.
+IFLS4 measures borrowing over the previous year (BH10). IFLS5 measures
+outstanding debt (BH28). The thresholds use households with positive debt
+and respondents with positive out-of-pocket inpatient expenditures.
 
-Output: data/generated/23_finance_distress_shocks.parquet
+Output file: data/generated/23_finance_distress_shocks.parquet
 """
 
 import numpy as np
@@ -68,9 +64,7 @@ def _high_debt() -> pd.DataFrame:
     out = pd.concat(out_rows, ignore_index=True)
     out["debt"] = out.debt.fillna(0)
 
-    # "high_debt" = top quartile AMONG HH with positive debt (the within-wave 75th
-    # percentile of the FULL distribution falls at zero in IFLS4 since 84 % of HH
-    # didn't borrow, which makes a naive q75 flag meaningless).
+    # Calculate the debt threshold among households with positive amounts.
     def q4_among_borrowers(s):
         pos = s[s > 0]
         if len(pos) == 0:
@@ -92,7 +86,7 @@ def _medical_oop_from_rn1(rn: pd.DataFrame, *, wave: str) -> pd.DataFrame:
 
 
 def _high_medical_oop() -> pd.DataFrame:
-    """Top-quartile of hospitalisation out-of-pocket cost, among hospitalised adults."""
+    """Flag the top quartile of positive inpatient spending in each wave."""
     out_rows = []
     for wave in ["IFLS4", "IFLS5"]:
         p = IFLS_FOLDERS[wave] / "b3b_rn1.dta"
@@ -108,7 +102,6 @@ def _high_medical_oop() -> pd.DataFrame:
     out["med_oop"] = out.oop.fillna(0)
     out = out.drop(columns=["oop"])
 
-    # Top-quartile WITHIN wave AMONG those with non-zero OOP
     def q4_flag(s):
         thr = s[s > 0].quantile(0.75) if (s > 0).any() else np.inf
         return (s >= thr).astype(int)

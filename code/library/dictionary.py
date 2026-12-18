@@ -1,9 +1,4 @@
-"""Human-readable labels for variables used by preview and table output.
-
-The labels here are centered on variables used in ``code/analysis/tables``.
-They are intentionally plain text so they work in HTML preview output and can
-also be escaped later for LaTeX if needed.
-"""
+"""Variable labels for the regression tables."""
 
 VARIABLE_LABELS: dict[str, str] = {
     # Mental-health outcomes
@@ -114,7 +109,7 @@ VARIABLE_LABELS: dict[str, str] = {
     "edu_yrs_nullable": "Years of education",
     "married": "Married",
     "widowed": "Widowed",
-    # Fixed effects, clusters, and identifiers that may appear in previews
+    # Fixed effects, clusters and identifiers
     "month": "Month",
     "year": "Year ",
     "wave": "Wave",
