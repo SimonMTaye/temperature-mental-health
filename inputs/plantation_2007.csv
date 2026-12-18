@@ -1,0 +1,113 @@
+province_code,province,crop,hectares,tonnes
+11,Aceh,palm,293602,696300
+11,Aceh,coconut,112300,65600
+11,Aceh,rubber,103000,77200
+11,Aceh,coffee,112100,48100
+11,Aceh,cocoa,50100,19200
+11,Aceh,tea,0,0
+11,Aceh,sugarcane,0,0
+11,Aceh,tobacco,800,200
+12,North Sumatra,palm,1108020,3908900
+12,North Sumatra,coconut,125800,82400
+12,North Sumatra,rubber,460800,450500
+12,North Sumatra,coffee,79600,50200
+12,North Sumatra,cocoa,87900,64800
+12,North Sumatra,tea,5900,16200
+12,North Sumatra,sugarcane,13400,48700
+12,North Sumatra,tobacco,3700,1800
+13,West Sumatra,palm,336415,979200
+13,West Sumatra,coconut,90800,79800
+13,West Sumatra,rubber,130000,93500
+13,West Sumatra,coffee,47500,29200
+13,West Sumatra,cocoa,46600,20700
+13,West Sumatra,tea,6300,7200
+13,West Sumatra,sugarcane,0,0
+13,West Sumatra,tobacco,1400,1000
+14,Riau,palm,1528106,4104000
+14,Riau,coconut,555100,567100
+14,Riau,rubber,393900,363100
+14,Riau,coffee,10200,4100
+14,Riau,cocoa,5800,4100
+14,Riau,tea,0,0
+14,Riau,sugarcane,0,0
+14,Riau,tobacco,0,0
+21,Riau Islands,palm,6678,0
+21,Riau Islands,coconut,37600,10500
+21,Riau Islands,rubber,33900,22400
+21,Riau Islands,coffee,100,0
+21,Riau Islands,cocoa,0,0
+21,Riau Islands,tea,0,0
+21,Riau Islands,sugarcane,0,0
+21,Riau Islands,tobacco,0,0
+15,Jambi,palm,514786,1301500
+15,Jambi,coconut,120100,114800
+15,Jambi,rubber,436500,319100
+15,Jambi,coffee,24200,10200
+15,Jambi,cocoa,1400,500
+15,Jambi,tea,2600,5600
+15,Jambi,sugarcane,0,0
+15,Jambi,tobacco,200,200
+16,South Sumatra,palm,739508,1751300
+16,South Sumatra,coconut,60800,73500
+16,South Sumatra,rubber,650400,531000
+16,South Sumatra,coffee,276900,148300
+16,South Sumatra,cocoa,4800,400
+16,South Sumatra,tea,1600,2600
+16,South Sumatra,sugarcane,12400,56300
+16,South Sumatra,tobacco,100,0
+19,Bangka Belitung,palm,129204,314500
+19,Bangka Belitung,coconut,9300,3200
+19,Bangka Belitung,rubber,30400,19600
+19,Bangka Belitung,coffee,0,0
+19,Bangka Belitung,cocoa,400,100
+19,Bangka Belitung,tea,0,0
+19,Bangka Belitung,sugarcane,0,0
+19,Bangka Belitung,tobacco,0,0
+17,Bengkulu,palm,185388,369400
+17,Bengkulu,coconut,8500,7800
+17,Bengkulu,rubber,73100,56600
+17,Bengkulu,coffee,103600,56100
+17,Bengkulu,cocoa,14500,4600
+17,Bengkulu,tea,1500,1800
+17,Bengkulu,sugarcane,0,0
+17,Bengkulu,tobacco,0,0
+18,Lampung,palm,142369,382000
+18,Lampung,coconut,144400,119000
+18,Lampung,rubber,73000,69300
+18,Lampung,coffee,163100,140100
+18,Lampung,cocoa,38400,24700
+18,Lampung,tea,0,0
+18,Lampung,sugarcane,103100,714600
+18,Lampung,tobacco,200,100
+61,West Kalimantan,palm,492119,1057200
+61,West Kalimantan,coconut,111100,75800
+61,West Kalimantan,rubber,396500,277700
+61,West Kalimantan,coffee,13100,4200
+61,West Kalimantan,cocoa,9400,2000
+61,West Kalimantan,tea,0,0
+61,West Kalimantan,sugarcane,0,0
+61,West Kalimantan,tobacco,0,0
+62,Central Kalimantan,palm,451080,703100
+62,Central Kalimantan,coconut,88500,83100
+62,Central Kalimantan,rubber,269600,199000
+62,Central Kalimantan,coffee,8000,2800
+62,Central Kalimantan,cocoa,1000,300
+62,Central Kalimantan,tea,0,0
+62,Central Kalimantan,sugarcane,0,0
+62,Central Kalimantan,tobacco,0,0
+63,South Kalimantan,palm,371153,433100
+63,South Kalimantan,coconut,50600,33500
+63,South Kalimantan,rubber,143300,109200
+63,South Kalimantan,coffee,7600,2900
+63,South Kalimantan,cocoa,1900,300
+63,South Kalimantan,tea,0,0
+63,South Kalimantan,sugarcane,0,0
+63,South Kalimantan,tobacco,0,0
+64,East Kalimantan,palm,263087,297100
+64,East Kalimantan,coconut,35000,21400
+64,East Kalimantan,rubber,52700,26600
+64,East Kalimantan,coffee,15100,4400
+64,East Kalimantan,cocoa,34600,24300
+64,East Kalimantan,tea,0,0
+64,East Kalimantan,sugarcane,0,0
+64,East Kalimantan,tobacco,0,0
